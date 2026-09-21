@@ -57,7 +57,11 @@ export const useLotStore = defineStore('lot', () => {
 
   async function deleteItem(item) {
     try {
-      await apiCall('delete', `${url}/${item.lotId}`)
+      const params = {
+        lotId : item.lotId,
+        userId: authStore.activeUser.id
+      }
+      await apiCall('delete', `${url}/${item.lotId}`,params)
       await getItem({ productId: item.productId })
       alertStore.showAlert('success', `Se ha eliminado el lote`, 'Lote eliminado correctamente')
     } catch (error) {

@@ -220,8 +220,14 @@ watch(filters.value,async(newVal)=>{
 
            <template #item.lot.product.name="{ item }">
           <div >
-            <p class="pa-0 ma-0">{{ item.lot.product.name }}</p>
-            <p class="pa-0 ma-0">Lote #{{ item.lot.lotId }}</p>
+            <p>
+              {{ item.lot?.product?.name ?? 'Sin producto' }}
+
+            </p>
+            <p>
+
+              {{ item.lot ? `Lote # ${item.lot.lotId}` : 'Sin lote asignado' }}
+            </p>
 
           </div>
         </template>

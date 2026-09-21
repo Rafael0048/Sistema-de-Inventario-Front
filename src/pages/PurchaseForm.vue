@@ -44,7 +44,7 @@ onMounted(async () => {
       console.error('Error al obtener el precio del dólar:', error);
     });
 
-  await productStore.getItem(null, null, null, null, true);
+  await productStore.getItem(null, null, null, null);
   await providerStore.getItem();
 });
 
@@ -57,8 +57,11 @@ const addProductToCart = (product) => {
     existingItem.quantity += 1;
   } else {
     // Al comprar, tomamos el costo o precio base si existe
-    const initialPrice = product.cost || product.price || 0;
-
+    let initialPrice = product.cost || product.price || 0;
+    if(initialPrice === 'Sin precio') {
+      initialPrice = 0; 
+    }
+    console.log(initialPrice);
     cartItems.value.push({
       productId: product.productId,
       name: product.name,
@@ -139,6 +142,12 @@ const providerFields = [
   { title: 'Dirección', value: 'direction', type: 'text' },
   { title: 'Teléfono', value: 'phone', type: 'text' }
 ];
+const productFields = [
+    { title: 'Nombre', value: 'name', type: 'text' },
+    { title: 'Altura', value: 'height', type: 'text' },
+    { title: 'Ancho', value: 'width', type: 'text' },
+    { title: 'Largo', value: 'length', type: 'text' }
+]
 </script>
 
 <template>
@@ -181,6 +190,8 @@ const providerFields = [
             clearable
             autocomplete="off"
           />
+                        <AddModal :fields="productFields" :store="productStore" :nameSpace="'Productos'" />
+
 
           <div class="mt-4">
             <div 
@@ -312,7 +323,7 @@ const providerFields = [
             rounded="pill" 
             elevation="2"
             :loading="loading"
-            :disabled="cartItems.length === 0 || !selectedProvider || !payment.dolarValue || !payment.method || !payment.status"
+            :disabled="cartItems.length === 0 || !selectedProvider  "
             @click="handleSubmit"
           >
             Procesar Compra

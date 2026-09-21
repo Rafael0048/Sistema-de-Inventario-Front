@@ -36,7 +36,7 @@ export const useClientStore = defineStore('client', ()=>{
     }
     async function editItem(item){
         try {        
-            const response = await apiCall('put',`${url}/${item.clienteId}`,item)
+            const response = await apiCall('put',`${url}/${item.clientId}`,item)
             await getItem()
             alertStore.showAlert('success',`Se ha editado al cliente ${item.name}`, 'Cliente editado correctamente')
 
@@ -47,7 +47,7 @@ export const useClientStore = defineStore('client', ()=>{
     }
     async function deleteItem(item){
         try {
-            const response = await apiCall('delete',`${url}/${item.clienteId}`)
+            const response = await apiCall('delete',`${url}/${item.clientId}`)
             await getItem()
             alertStore.showAlert('success',`Se ha eliminado al cliente ${item.name}`, 'Cliente eliminado correctamente')
 
