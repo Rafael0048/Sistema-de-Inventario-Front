@@ -1,5 +1,9 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
+
+// Modo desarrollo: carga el servidor de Vite (npm run dev en el puerto 4000).
+// ELECTRON_LOAD_DIST=1 fuerza cargar dist/ sin empaquetar, para probar el build como en producción.
+const isDev = !app.isPackaged && process.env.ELECTRON_LOAD_DIST !== '1';
 
 function createWindow() {
   const mainWindow = new BrowserWindow({
@@ -7,14 +11,18 @@ function createWindow() {
     height: 800,
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: true
     }
   });
 
-  const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+  // Los enlaces externos se abren en el navegador del sistema, no dentro de la app
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
 
   if (isDev) {
-    // Apunta al puerto 4000 donde corre Vite en tu consola
     mainWindow.loadURL('http://localhost:4000');
     mainWindow.webContents.openDevTools();
   } else {
