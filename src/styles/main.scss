@@ -8,3 +8,44 @@
 * {
   font-family: 'Inter', sans-serif !important;
 }
+
+// Tablas de datos oscuras (TableBase, SubTable, Ventas y Compras).
+// Antes este bloque estaba copiado como estilo "scoped" en cada uno de esos componentes.
+.custom-table {
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #18181c !important;
+  overflow: hidden;
+
+  .v-data-table-header {
+    background-color: #202026 !important;
+  }
+
+  .v-data-table-header th {
+    color: #a1a1aa !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 16px !important;
+  }
+
+  .v-data-table__td {
+    color: #e4e4e7 !important;
+    font-size: 0.875rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+    padding: 14px 16px !important;
+    transition: background-color 0.2s ease;
+  }
+
+  .v-data-table__tr:hover .v-data-table__td {
+    background-color: rgba(255, 255, 255, 0.03) !important;
+  }
+
+  .v-data-table-footer {
+    background-color: #18181c !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #a1a1aa !important;
+  }
+}

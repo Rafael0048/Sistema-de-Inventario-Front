@@ -1,83 +1,44 @@
-# invfront
+# Sistema de Inventario — Frontend
 
-Scaffolded with Vuetify CLI.
+Aplicación web y de escritorio (Vue 3 + Vite + Vuetify + Pinia, empaquetada con Electron) del sistema de
+inventario y ventas. Necesita la API (`InventarioAPI`) en marcha.
 
-## ❗️ Documentation
-
-- Primary docs: https://vuetifyjs.com/
-- Getting started guide: https://vuetifyjs.com/en/getting-started/installation/
-- Community support: https://community.vuetifyjs.com/
-- Issue tracker: https://issues.vuetifyjs.com/
-
-## 🧱 Stack
-
-- Framework: Vue 3 + Vite
-- UI Library: Vuetify
-- Language: TypeScript
-- Package manager: npm
-
-## 🧭 Start Here
-
-- Main entry: `src/main.ts`
-- Main app component: `src/App.vue`
-- Main styles: `src/styles/`
-- Plugin setup: `src/plugins/`
-
-## 📁 Project Structure
-
-- `src/main.ts` — application entry point
-- `src/App.vue` — root component
-- `src/components/` — reusable Vue components
-- `src/plugins/` — plugin registration and setup
-- `src/styles/` — global styles and theme settings
-- `public/` — static public files
-
-## ✨ Enabled Features
-
-- Vuetify MCP
-- Pinia
-- ESLint
-- Vue Router
-- Tailwind CSS
-
-## 💿 Install
-
-Use your selected package manager (npm) to install dependencies:
+## Desarrollo
 
 ```bash
 npm install
+npm run dev        # http://localhost:4000
+npm test           # tests de utilidades y composables (node:test)
+npm run lint       # ESLint (eslint-config-vuetify)
+npm run lint:fix
 ```
 
-## 🚀 Quick Start
+La URL de la API se configura en `.env` (desarrollo) y `.env.production` (build) con `VITE_URL_DIRECTION`.
+`VITE_BUSINESS_NAME` (opcional) es el nombre que aparece en recibos y reportes impresos.
+
+## App de escritorio (Electron)
 
 ```bash
-npm install
-npm run dev
+npm run electron:dev       # ventana de Electron contra el servidor de Vite (npm run dev)
+npm run electron:build     # instalador de Windows en release/
 ```
 
-## 🏗️ Build
+Para probar el build sin empaquetar (PowerShell):
 
-```bash
-npm run build
+```powershell
+npm run build; $env:ELECTRON_LOAD_DIST='1'; npx electron .
 ```
 
-## 🧪 Available Scripts
+La app se abre como `file://`, por eso el router usa historial con hash (`#/ventas`). El instalador
+**no incluye la API**: la API y MySQL deben estar corriendo en ese equipo o en otro de la red
+(ajusta `VITE_URL_DIRECTION` en `.env.production` antes de compilar).
 
-- `npm run dev`
-- `npm run build`
-- `npm run preview`
-- `npm run build-only`
-- `npm run type-check`
-- `npm run mcp`
-- `npm run mcp:revert`
-- `npm run lint`
-- `npm run lint:fix`
+## Estructura
 
-## 💪 Support Vuetify Development
-
-This project uses Vuetify - an MIT licensed Open Source project. We are glad to welcome contributors and any support for ongoing development:
-
-- Contribute to Vuetify and ecosystem projects: https://github.com/vuetifyjs
-- Request enterprise support: https://support.vuetifyjs.com/
-- Sponsor on GitHub: https://github.com/sponsors/vuetifyjs
-- Support on Open Collective: https://opencollective.com/vuetify
+| Carpeta | Contenido |
+|---|---|
+| `src/pages` | Pantallas (productos, ventas, compras, reportes, dashboard…) |
+| `src/components` | Tabla genérica (`TableBase`, `SubTable`) y modales de alta, edición y borrado |
+| `src/stores` | Stores de Pinia: una por entidad; las mutaciones relanzan el error para que la vista reaccione |
+| `src/composables` | Lógica compartida: tasa del dólar y conversión USD ↔ Bs, editor de ventas/compras, confirmación de deshacer |
+| `src/utiliy` | Llamadas a la API, fechas locales, formatos, impresión (recibos/PDF) y exportación a Excel |
