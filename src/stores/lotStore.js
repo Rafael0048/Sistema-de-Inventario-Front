@@ -1,9 +1,9 @@
-import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { useProductStore } from './productStore'
+import { ref } from 'vue'
 import apiCall from '../utiliy/ApiCall'
 import { useAlertStore } from './alertStore'
 import { useAuthStore } from './authStore'
+import { useProductStore } from './productStore'
 
 export const useLotStore = defineStore('lot', () => {
   const url = '/productos/stock'
@@ -15,7 +15,7 @@ export const useLotStore = defineStore('lot', () => {
   const movements = ref([])
   const movementsCount = ref(0)
   const metrics = ref({})
-  async function getItem(father) {
+  async function getItem (father) {
     try {
       const response = await apiCall('get', `${url}/${father.productId}`)
 
@@ -25,7 +25,7 @@ export const useLotStore = defineStore('lot', () => {
     }
   }
 
-  async function addItem(item, fatherId) {
+  async function addItem (item, fatherId) {
     try {
       item.productId = fatherId.productId
       item.initialQuantity = Number(item.quantity)
@@ -35,75 +35,77 @@ export const useLotStore = defineStore('lot', () => {
 
       await apiCall('post', url, item)
       await getItem(fatherId)
-      await producStore.getItem()
+      await producStore.reload()
       alertStore.showAlert('success', `Se ha agregado el lote al producto ${fatherId.name}`, 'Lote agregado correctamente')
     } catch (error) {
       alertStore.showAlert('error', error.message, 'Fallo al agregar el lote')
+      throw error
     }
   }
 
-  async function editItem(item) {
+  async function editItem (item) {
     try {
       item.userId = authStore.activeUser.id
       await apiCall('put', `${url}/${item.lotId}`, item)
       await getItem({ productId: item.productId })
-      await producStore.getItem()
+      await producStore.reload()
 
       alertStore.showAlert('success', `Se ha editado el lote`, 'Lote editado correctamente')
     } catch (error) {
       alertStore.showAlert('error', error.message, 'Fallo al editar el lote')
+      throw error
     }
   }
 
-  async function deleteItem(item) {
+  async function deleteItem (item) {
     try {
       const params = {
-        lotId : item.lotId,
-        userId: authStore.activeUser.id
+        lotId: item.lotId,
+        userId: authStore.activeUser.id,
       }
-      await apiCall('delete', `${url}/${item.lotId}`,params)
+      await apiCall('delete', `${url}/${item.lotId}`, params)
       await getItem({ productId: item.productId })
       alertStore.showAlert('success', `Se ha eliminado el lote`, 'Lote eliminado correctamente')
     } catch (error) {
       alertStore.showAlert('error', error.message, 'Fallo al eliminar el lote')
+      throw error
     }
   }
 
- 
-  async function getLotMovement(page,itemsPerPage,filters,sortBy) {
+  async function getLotMovement (page, itemsPerPage, filters, sortBy) {
     try {
-      
-      const params ={
-                page : page,
-                itemsPerPage: itemsPerPage,
-                search : filters.search,
-                movementType : filters.type,
-                userName: filters.userName,
-                product : filters.product,
-                sortBy : sortBy
-            }
-      const response = await apiCall('get', `${url}/movements`,params)
+      const params = {
+        page,
+        itemsPerPage,
+        search: filters.search,
+        movementType: filters.type,
+        userName: filters.userName,
+        product: filters.product,
+        sortBy,
+      }
+      const response = await apiCall('get', `${url}/movements`, params)
       movements.value = response.data.rows
       metrics.value = response.data.metrics
       movementsCount.value = response.data.count
-      return 
+      return
     } catch (error) {
       console.log(error)
       alertStore.showAlert('error', error.message, 'Fallo al obtener los movimientos')
     }
   }
 
-  async function adjustStock(lotId, adjustData) {
+  async function adjustStock (lotId, adjustData) {
     try {
       const payload = {
         ...adjustData,
-        userId: authStore.activeUser.id
+        userId: authStore.activeUser.id,
       }
       const response = await apiCall('post', `${url}/adjust/${lotId}`, payload)
       alertStore.showAlert('success', 'El ajuste de inventario se ha registrado correctamente', 'Ajuste completado')
       return response.data
     } catch (error) {
       alertStore.showAlert('error', error.message, 'Fallo al ajustar el stock')
+      throw error
     }
   }
 
@@ -117,6 +119,6 @@ export const useLotStore = defineStore('lot', () => {
     deleteItem,
     getLotMovement,
     adjustStock,
-    metrics
+    metrics,
   }
 })
