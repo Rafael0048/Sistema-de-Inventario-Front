@@ -15,7 +15,8 @@
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "electron:dev": "electron .",
-    "electron:build": "npm run build && electron-builder"
+    "electron:build": "npm run build && electron-builder",
+    "test": "node --test \"tests/*.test.js\""
   },
   "build": {
     "appId": "com.invfront.app",
@@ -42,6 +43,7 @@
     "@mdi/font": "7.4.47",
     "apexcharts": "^7.1.0",
     "axios": "^1.18.1",
+    "exceljs": "^4.4.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.30",
     "vue-router": "^5.0.3",
