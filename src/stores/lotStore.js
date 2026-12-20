@@ -36,9 +36,13 @@ export const useLotStore = defineStore('lot', () => {
       await apiCall('post', url, item)
       await getItem(fatherId)
       await producStore.reload()
-      alertStore.showAlert('success', `Se ha agregado el lote al producto ${fatherId.name}`, 'Lote agregado correctamente')
+      alertStore.showAlert(
+        'success',
+        fatherId?.name ? `Se ha agregado el lote al producto ${fatherId.name}` : 'Se ha agregado el lote correctamente',
+        'Lote agregado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar el lote')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar el lote')
       throw error
     }
   }

@@ -67,25 +67,25 @@
   }
 
   async function editItem (item) {
+    loading.value = true
     try {
       await props.store.editItem(item)
-      loading.value = false
       openModal.value = false
     } catch (error) {
       console.error('Error editando un item:', error)
+    } finally {
       loading.value = false
-      openModal.value = false
     }
   }
   async function deleteItem (item) {
+    loading.value = true
     try {
       await props.store.deleteItem(item)
-      loading.value = false
       openDeleteModal.value = false
     } catch (error) {
       console.error('Error eliminando un item:', error)
+    } finally {
       loading.value = false
-      openDeleteModal.value = false
     }
   }
   function viewSubTable (item) {
@@ -180,11 +180,17 @@
         <template #item.marginPercent="{ item }">{{ item.marginPercent !== undefined ? `${Number(item.marginPercent)}%` : '—' }}</template>
 
         <template #item.price="{ item }">
-          <div class="d-flex align-center ga-1">
+          <div class="d-flex align-center ga-2">
             <span :class="item.belowCost ? 'text-error font-weight-bold' : 'font-weight-bold'">{{ formatMoney(item.price) }}</span>
 
-            <v-chip v-if="item.priceSource" :color="item.priceSource === 'manual' ? 'info' : 'secondary'" size="x-small" variant="tonal">
-              {{ item.priceSource }}
+            <v-chip
+              v-if="item.priceSource"
+              class="font-weight-medium"
+              :color="item.priceSource === 'manual' ? 'info' : 'success'"
+              size="small"
+              variant="tonal"
+            >
+              {{ item.priceSource === 'manual' ? 'Manual' : 'Recomendado' }}
             </v-chip>
 
             <v-icon v-if="item.belowCost" color="error" size="small" title="El precio de venta no cubre el costo">mdi-alert</v-icon>

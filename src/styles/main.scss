@@ -49,3 +49,32 @@
     color: #a1a1aa !important;
   }
 }
+
+.v-theme--light .custom-table {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+
+  .v-data-table-header {
+    background-color: #f4f6f9 !important;
+  }
+
+  .v-data-table-header th {
+    color: #52525b !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  }
+
+  .v-data-table__td {
+    color: #18181b !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+  }
+
+  .v-data-table__tr:hover .v-data-table__td {
+    background-color: rgba(0, 0, 0, 0.03) !important;
+  }
+
+  .v-data-table-footer {
+    background-color: #ffffff !important;
+    border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+    color: #52525b !important;
+  }
+}

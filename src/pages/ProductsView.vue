@@ -23,7 +23,8 @@
     { title: 'Altura', value: 'height' },
     { title: 'Ancho', value: 'width' },
     { title: 'Largo', value: 'length' },
-    { title: 'Costo', value: 'cost' },
+    { title: 'Alícuota IVA', value: 'taxType' },
+    { title: 'Costo real', value: 'cost' },
     { title: 'Margen', value: 'marginPercent' },
     { title: 'Precio recomendado', value: 'recommendedPrice' },
     { title: 'Precio de venta', value: 'price' },
@@ -38,13 +39,24 @@
     if ([null, undefined].includes(baseCost)) return 'Déjalo vacío para usar el precio recomendado (se calcula cuando el producto tenga lotes)'
     const margin = [null, undefined, ''].includes(form.marginPercent) ? 30 : Number(form.marginPercent)
     const recommended = Math.ceil(Math.round(baseCost * (1 + margin / 100) * 10_000) / 100) / 100
-    return `Recomendado: ${formatMoney(recommended)} (costo base ${formatMoney(baseCost)} + ${margin}%). Déjalo vacío para usar el recomendado.`
+    return `Recomendado: ${formatMoney(recommended)} (costo real base ${formatMoney(baseCost)} + ${margin}%). Déjalo vacío para usar el recomendado.`
   }
   const fields = ref([
     { title: 'Nombre', value: 'name', type: 'text' },
     { title: 'Altura', value: 'height', type: 'text' },
     { title: 'Ancho', value: 'width', type: 'text' },
     { title: 'Largo', value: 'length', type: 'text' },
+    {
+      title: 'Clasificación IVA',
+      value: 'taxType',
+      type: 'select',
+      options: [
+        { title: 'General (16%)', value: 'G' },
+        { title: 'Reducida (8%)', value: 'R' },
+        { title: 'Adicional (31%)', value: 'A' },
+        { title: 'Exento / exonerado', value: 'E' },
+      ],
+    },
     { title: 'Margen sobre el costo (%)', value: 'marginPercent', type: 'number', hint: 'Se usa para calcular el precio recomendado (30% si se deja vacío)' },
     { title: 'Precio de venta ($)', value: 'salePrice', type: 'number', hint: recommendedHint },
     { title: 'Stock mínimo', value: 'minStock', type: 'number', hint: 'Por debajo de esta cantidad el producto se marca con stock bajo (10 si se deja vacío)' },
@@ -56,13 +68,15 @@
     { title: 'Cantidad actual', value: 'actualQuantity' },
     { title: 'Estado', value: 'status' },
     { title: 'Fecha de compra', value: 'date' },
-    { title: 'Precio', value: 'price' },
+    { title: 'Costo base', value: 'basePrice' },
+    { title: 'Gasto/ud.', value: 'expensePerUnit' },
+    { title: 'Costo real', value: 'price' },
     authStore.hasRole('Administrador') ? { title: 'Acciones', value: 'actions' } : {},
   ])
   const subFields = computed(() => [
     { title: 'Cantidad', value: 'quantity', type: 'number' },
     { title: 'Fecha de compra', value: 'date', type: 'date' },
-    { title: 'Precio', value: 'price', type: 'number' },
+    { title: 'Costo real ($)', value: 'price', type: 'number' },
     {
       title: 'Proveedor',
       value: 'providerId',

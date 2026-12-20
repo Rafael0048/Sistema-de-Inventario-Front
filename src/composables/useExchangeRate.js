@@ -4,10 +4,41 @@ import { ref, watch } from 'vue'
 // en todas las pantallas (antes cada pantalla hacía su propia petición).
 const RATE_URL = 'https://ve.dolarapi.com/v1/dolares/oficial'
 const CACHE_MS = 10 * 60 * 1000
+const STORAGE_KEY = 'lastExchangeRate'
 
 const dolarPrice = ref(0)
+export const rateSource = ref('none')
 let fetchedAt = 0
 let pending = null
+
+function readCachedRate () {
+  if (typeof localStorage === 'undefined') {
+    return 0
+  }
+  const saved = Number(localStorage.getItem(STORAGE_KEY))
+  return Number.isFinite(saved) && saved > 0 ? saved : 0
+}
+
+function writeCachedRate (value) {
+  if (typeof localStorage === 'undefined') {
+    return
+  }
+  if (Number.isFinite(value) && value > 0) {
+    localStorage.setItem(STORAGE_KEY, String(value))
+  }
+}
+
+export function setManualExchangeRate (value) {
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return dolarPrice.value
+  }
+  dolarPrice.value = numeric
+  fetchedAt = Date.now()
+  rateSource.value = 'manual'
+  writeCachedRate(numeric)
+  return dolarPrice.value
+}
 
 export function loadExchangeRate () {
   if (dolarPrice.value > 0 && Date.now() - fetchedAt < CACHE_MS) {
@@ -17,12 +48,24 @@ export function loadExchangeRate () {
     pending = fetch(RATE_URL)
       .then(response => response.json())
       .then(data => {
-        dolarPrice.value = Number(data.promedio) || 0
-        fetchedAt = Date.now()
+        const rate = Number(data.promedio) || 0
+        if (rate > 0) {
+          dolarPrice.value = rate
+          fetchedAt = Date.now()
+          rateSource.value = 'api'
+          writeCachedRate(rate)
+        }
         return dolarPrice.value
       })
       .catch(error => {
         console.error('Error al obtener el precio del dólar:', error)
+        if (dolarPrice.value === 0) {
+          const cached = readCachedRate()
+          if (cached > 0) {
+            dolarPrice.value = cached
+            rateSource.value = 'cache'
+          }
+        }
         return dolarPrice.value
       })
       .finally(() => {
@@ -34,7 +77,7 @@ export function loadExchangeRate () {
 
 export function useExchangeRate () {
   loadExchangeRate()
-  return { dolarPrice }
+  return { dolarPrice, rateSource, setManualExchangeRate }
 }
 
 // Mantiene sincronizados los montos en USD y en Bs de un objeto de pago (ref con dolarValue y bsValue).

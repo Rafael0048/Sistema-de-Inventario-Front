@@ -8,7 +8,7 @@ globalThis.fetch = async () => {
   requests++
   return { json: async () => ({ promedio: 36.5 }) }
 }
-const { loadExchangeRate, usePaymentConversion } = await import('../src/composables/useExchangeRate.js')
+const { loadExchangeRate, setManualExchangeRate, rateSource, usePaymentConversion } = await import('../src/composables/useExchangeRate.js')
 
 test('la tasa se consulta una sola vez y se reutiliza', async () => {
   await Promise.all([loadExchangeRate(), loadExchangeRate(), loadExchangeRate()])
@@ -33,4 +33,12 @@ test('usePaymentConversion sincroniza USD → Bs y Bs → USD', async () => {
   formatBsOnBlur()
   assert.equal(isUserTypingBs.value, false)
   assert.equal(payment.value.bsValue, '73.00')
+})
+
+test('setManualExchangeRate actualiza la tasa y marca la fuente como manual', () => {
+  const payment = ref({ dolarValue: 10, bsValue: 0 })
+  const { dolarPrice } = usePaymentConversion(payment)
+  setManualExchangeRate(50)
+  assert.equal(dolarPrice.value, 50)
+  assert.equal(rateSource.value, 'manual')
 })

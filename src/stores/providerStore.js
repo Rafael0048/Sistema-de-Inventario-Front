@@ -37,11 +37,16 @@ export const useProviderStore = defineStore('provider', () => {
   }
   async function addItem (item) {
     try {
-      await apiCall('post', url, item)
+      const response = await apiCall('post', url, item)
       await reload()
-      alertStore.showAlert('success', `Se ha agregado al proveedor ${item.name}`, 'Proveedor agregado correctamente')
+      const name = item?.name || response.data?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha agregado al proveedor ${name}` : 'Se ha agregado el proveedor correctamente',
+        'Proveedor agregado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar el proveedor')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar el proveedor')
       throw error
     }
   }
@@ -49,9 +54,14 @@ export const useProviderStore = defineStore('provider', () => {
     try {
       await apiCall('put', `${url}/${item.providerId}`, item)
       await reload()
-      alertStore.showAlert('success', `Se ha editado al proveedor ${item.name}`, 'Proveedor editado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha editado al proveedor ${name}` : 'Se ha editado el proveedor correctamente',
+        'Proveedor editado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar el proveedor')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar el proveedor')
       throw error
     }
   }
@@ -59,9 +69,14 @@ export const useProviderStore = defineStore('provider', () => {
     try {
       await apiCall('delete', `${url}/${item.providerId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha eliminado al proveedor ${item.name}`, 'Proveedor eliminado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha eliminado al proveedor ${name}` : 'Se ha eliminado el proveedor correctamente',
+        'Proveedor eliminado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al eliminar el proveedor')
+      alertStore.showAlert('error', error?.message, 'Fallo al eliminar el proveedor')
       throw error
     }
   }

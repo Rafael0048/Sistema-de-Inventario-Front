@@ -28,7 +28,7 @@
 <template>
   <v-dialog v-model="modelValue" max-width="500">
     <v-card>
-      <v-card-title>Eliminar {{ data.name }}</v-card-title>
+      <v-card-title>Eliminar {{ data?.name || (data?.lotId ? `Lote #${data.lotId}` : data?.purchaseId ? `Compra #${data.purchaseId}` : 'elemento') }}</v-card-title>
 
       <v-card-text>
         <p>¿Estás seguro de que quieres eliminar este elemento?</p>

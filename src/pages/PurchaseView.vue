@@ -4,11 +4,16 @@
   import { groupMovementItems, useConfirmUndo, useDocumentEditor } from '../composables/useDocumentEditor'
   import { usePaymentConversion } from '../composables/useExchangeRate'
   import { useAuthStore } from '../stores/authStore'
+  import { useExpenseGroupStore } from '../stores/expenseGroupStore'
   import { useProductStore } from '../stores/productStore'
   import { useProviderStore } from '../stores/providerStore'
   import { usePurchaseStore } from '../stores/purchaseStore'
   import { localDate } from '../utiliy/dates'
+  import { formatMoney } from '../utiliy/format'
+  import { PAYMENT_METHODS } from '../utiliy/paymentMethods'
+  import { calculatePurchaseAllocation } from '../utiliy/purchaseExpenses'
   const authStore = useAuthStore()
+  const expenseGroupStore = useExpenseGroupStore()
   const purchaseStore = usePurchaseStore()
   const productStore = useProductStore()
   const providerStore = useProviderStore()
@@ -19,6 +24,7 @@
   const selectedPurchase = ref(null)
   const editingPurchase = ref(null)
   const editLoading = ref(false)
+  const selectedEditGroup = ref(null)
   const editForm = ref({
     providerId: null,
     date: '',
@@ -26,12 +32,31 @@
     method: 'Efectivo',
     dolarValue: 0,
     bsValue: 0,
+    expenseGroupId: null,
+    expenseGroupName: null,
+    expenses: [],
     items: [],
   })
-  const { editProduct, editTotal, removeEditProduct } = useDocumentEditor(editForm, {
-    defaultPrice: // Costo de referencia: el de la última compra del producto
-      product => product.lastCost,
+  const { editProduct, addEditProduct, removeEditProduct } = useDocumentEditor(editForm, {
+    defaultPrice: // Costo de referencia: último costo base del proveedor
+      product => product.lastBaseCost ?? product.lastCost,
   })
+  const editAllocation = computed(() => calculatePurchaseAllocation(editForm.value.items, editForm.value.expenses))
+  const editHasInvalidExpense = computed(() =>
+    editForm.value.expenses.some(expense =>
+      !String(expense.description || '').trim()
+      || expense.amount === ''
+      || expense.amount === null
+      || !Number.isFinite(Number(expense.amount))
+      || Number(expense.amount) < 0,
+    ),
+  )
+  const canSaveEdit = computed(() =>
+    !!editForm.value.providerId
+    && editForm.value.items.length > 0
+    && !editHasInvalidExpense.value
+    && !editAllocation.value.hasExpenseMismatch,
+  )
   const route = useRoute()
 
   const productFilter = route.query.product
@@ -96,17 +121,57 @@
     { title: 'Estado', key: 'status', align: 'center' },
     { title: 'Acciones', key: 'actions', align: 'center', sortable: false },
   ]
-  const payMethods = ['Efectivo', 'Pago móvil', 'Transferencia', 'Crédito']
+  const payMethods = computed(() => {
+    const current = editForm.value.method
+    return current && !PAYMENT_METHODS.includes(current)
+      ? [current, ...PAYMENT_METHODS]
+      : PAYMENT_METHODS
+  })
   const statusOptions = ['Pendiente', 'Confirmado']
 
   onMounted(async () => {
-    await productStore.getItem(1, -1, null, null)
-    await providerStore.getItem(1, -1)
+    await Promise.all([
+      productStore.getItem(1, -1, null, null),
+      providerStore.getItem(1, -1),
+      expenseGroupStore.getItem(1, -1),
+    ])
   })
+
+  function onSelectEditGroup (group) {
+    selectedEditGroup.value = group || null
+    if (!group) {
+      editForm.value.expenseGroupId = null
+      editForm.value.expenseGroupName = null
+      editForm.value.expenses = []
+      return
+    }
+    editForm.value.expenseGroupId = group.expenseGroupId
+    editForm.value.expenseGroupName = group.name
+    editForm.value.expenses = (group.items || []).map(item => ({
+      description: item.description,
+      amount: Number(item.amount) || 0,
+    }))
+  }
+
+  function addEditExpenseRow () {
+    editForm.value.expenses.push({ description: '', amount: 0 })
+  }
+
+  function removeEditExpenseRow (index) {
+    editForm.value.expenses.splice(index, 1)
+    if (editForm.value.expenses.length === 0) {
+      selectedEditGroup.value = null
+      editForm.value.expenseGroupId = null
+      editForm.value.expenseGroupName = null
+    }
+  }
 
   function openEdit (purchase) {
     const firstPayment = purchase.payments?.[0] || {}
     editingPurchase.value = purchase
+    selectedEditGroup.value = expenseGroupStore.items.find(
+      g => g.expenseGroupId === purchase.expenseGroupId,
+    ) || null
     editForm.value = {
       providerId: purchase.providerId,
       date: String(purchase.date).slice(0, 10),
@@ -114,40 +179,56 @@
       method: firstPayment.method || 'Efectivo',
       dolarValue: Number(firstPayment.dolarValue || 0),
       bsValue: Number(firstPayment.bsValue || 0),
-      items: groupMovementItems(purchase.movements),
+      expenseGroupId: purchase.expenseGroupId || null,
+      expenseGroupName: purchase.expenseGroupName || null,
+      expenses: (purchase.expenses || []).map(expense => ({
+        description: expense.description,
+        amount: Number(expense.amount) || 0,
+      })),
+      items: groupMovementItems(purchase.movements).map(item => ({
+        ...item,
+        applyExpenses: item.applyExpenses !== false,
+      })),
     }
     editProduct.value = null
     dialogEdit.value = true
   }
 
   async function savePurchaseEdit () {
-    if (!editingPurchase.value || !editForm.value.providerId || editForm.value.items.length === 0) return
+    if (!editingPurchase.value || !canSaveEdit.value) return
 
     editLoading.value = true
     try {
+      const normalizedExpenses = editForm.value.expenses.map(expense => ({
+        description: expense.description.trim(),
+        amount: Number(expense.amount) || 0,
+      }))
       await purchaseStore.editItem({
         purchaseId: editingPurchase.value.purchaseId,
         providerId: editForm.value.providerId,
         date: editForm.value.date,
-        totalPurchase: editTotal(),
+        totalPurchase: editAllocation.value.totalPurchase,
+        expenseGroupId: editForm.value.expenseGroupId || null,
+        expenseGroupName: editForm.value.expenseGroupName || (normalizedExpenses.length > 0 ? 'Gastos varios' : null),
+        expenses: normalizedExpenses,
         paymentStatus: editForm.value.paymentStatus,
         method: editForm.value.method,
         status: editForm.value.paymentStatus,
         dolarValue: Number(editForm.value.dolarValue || 0),
         exchangeRate: dolarPrice.value || undefined,
         bsValue: Number(editForm.value.bsValue || 0),
-        userId: authStore.activeUser?.id || 1,
         items: editForm.value.items.map(item => ({
           productId: item.productId,
           quantity: Number(item.quantity),
           price: Number(item.price),
+          applyExpenses: item.applyExpenses !== false,
         })),
       })
       dialogEdit.value = false
       dialog.value = false
       editingPurchase.value = null
     } catch {
-    // El store ya mostró el motivo; el diálogo queda abierto para corregir
+      // El store ya mostró el motivo; el diálogo queda abierto para corregir
     } finally {
       editLoading.value = false
     }
@@ -303,7 +384,13 @@
         </template>
 
         <template #[`item.totalPurchase`]="{ item }">
-          <span class="font-weight-bold text-subtitle-1">${{ Number(item.totalPurchase).toFixed(2) }}</span>
+          <div>
+            <span class="font-weight-bold text-subtitle-1">{{ formatMoney(item.totalPurchase) }}</span>
+
+            <div v-if="Number(item.expensesTotal) > 0" class="text-caption text-primary">
+              +{{ formatMoney(item.expensesTotal) }} gastos · Real {{ formatMoney(item.totalRealCost || (Number(item.totalPurchase) + Number(item.expensesTotal))) }}
+            </div>
+          </div>
         </template>
 
         <template #[`item.actions`]="{ item }">
@@ -357,7 +444,7 @@
       </v-data-table-server>
     </v-card>
 
-    <v-dialog v-model="dialog" max-width="650px" scrollable>
+    <v-dialog v-model="dialog" max-width="680px" scrollable>
       <v-card v-if="selectedPurchase" class="pa-2" rounded="xl">
         <v-card-title class="d-flex justify-space-between align-center pa-4">
           <div>
@@ -435,15 +522,49 @@
               </v-list-item-title>
 
               <v-list-item-subtitle class="text-caption">
-                Cantidad: <strong>{{ mov.quantity }}</strong> | Lote consumido:
+                Cantidad: <strong>{{ mov.quantity }}</strong> | Lote:
                 <strong>#{{ mov.lotId }}</strong>
               </v-list-item-subtitle>
 
+              <v-list-item-subtitle v-if="Number(mov.expensePerUnit) > 0" class="text-caption text-primary pt-1">
+                Base: {{ formatMoney(mov.unitPrice ?? (Number(mov.subTotal) / Number(mov.quantity || 1))) }}
+                + {{ formatMoney(mov.expensePerUnit) }} gastos
+                → <strong>Precio real: {{ formatMoney(mov.realUnitPrice ?? mov.lot?.price) }}/ud.</strong>
+              </v-list-item-subtitle>
+
               <template #append>
-                <span class="font-weight-bold text-body-2">${{ Number(mov.subTotal).toFixed(2) }}</span>
+                <span class="font-weight-bold text-body-2">{{ formatMoney(mov.subTotal) }}</span>
               </template>
             </v-list-item>
           </v-list>
+
+          <template v-if="(selectedPurchase.expenses?.length || 0) > 0 || Number(selectedPurchase.expensesTotal) > 0">
+            <v-divider class="my-4" />
+
+            <div class="d-flex align-center justify-space-between mb-2">
+              <div class="text-subtitle-2 font-weight-bold">
+                Gastos Varios Aplicados
+              </div>
+
+              <v-chip v-if="selectedPurchase.expenseGroupName" color="primary" size="small" variant="tonal">
+                {{ selectedPurchase.expenseGroupName }}
+              </v-chip>
+            </div>
+
+            <v-list class="pa-0" density="compact">
+              <v-list-item
+                v-for="exp in selectedPurchase.expenses"
+                :key="exp.purchaseExpenseId"
+                class="mb-1 border rounded-lg px-3"
+              >
+                <v-list-item-title class="text-body-2">{{ exp.description }}</v-list-item-title>
+
+                <template #append>
+                  <span class="font-weight-medium text-body-2">{{ formatMoney(exp.amount) }}</span>
+                </template>
+              </v-list-item>
+            </v-list>
+          </template>
 
           <v-divider class="my-4" />
 
@@ -530,15 +651,27 @@
           <v-divider class="my-4" />
 
           <div class="d-flex justify-space-between align-center">
-            <span class="text-h6 font-weight-bold">Total Compra</span>
+            <span class="text-h6 font-weight-bold">Total Proveedor</span>
 
-            <span class="text-h5 font-weight-bold text-primary">${{ Number(selectedPurchase.totalPurchase).toFixed(2) }}</span>
+            <span class="text-h5 font-weight-bold text-primary">{{ formatMoney(selectedPurchase.totalPurchase) }}</span>
           </div>
+
+          <template v-if="Number(selectedPurchase.expensesTotal) > 0">
+            <div class="d-flex justify-space-between align-center mt-1 text-body-2">
+              <span>Gastos varios</span>
+              <span class="font-weight-medium">{{ formatMoney(selectedPurchase.expensesTotal) }}</span>
+            </div>
+
+            <div class="d-flex justify-space-between align-center mt-1 text-subtitle-1 font-weight-bold">
+              <span>Costo Total Real</span>
+              <span class="text-success">{{ formatMoney(selectedPurchase.totalRealCost || (Number(selectedPurchase.totalPurchase) + Number(selectedPurchase.expensesTotal))) }}</span>
+            </div>
+          </template>
         </v-card-text>
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="dialogEdit" max-width="760px" scrollable>
+    <v-dialog v-model="dialogEdit" max-width="800px" scrollable>
       <v-card v-if="editingPurchase" class="pa-4" title="Editar compra">
         <v-card-text>
           <v-row>
@@ -558,6 +691,95 @@
             </v-col>
           </v-row>
 
+          <v-sheet border class="pa-3 mb-4 rounded-lg">
+            <div class="d-flex align-center justify-space-between mb-2">
+              <span class="text-subtitle-2 font-weight-bold">Gastos varios</span>
+
+              <v-btn
+                color="primary"
+                prepend-icon="mdi-plus"
+                size="small"
+                variant="tonal"
+                @click="addEditExpenseRow"
+              >
+                Agregar gasto
+              </v-btn>
+            </div>
+
+            <v-autocomplete
+              autocomplete="off"
+              clearable
+              density="compact"
+              hide-details
+              item-title="name"
+              :items="expenseGroupStore.items"
+              label="Cargar grupo de gastos (opcional)"
+              :model-value="selectedEditGroup"
+              return-object
+              variant="solo-filled"
+              @update:model-value="onSelectEditGroup"
+            >
+              <template #item="{ props: itemProps, item }">
+                <v-list-item
+                  v-bind="itemProps"
+                  :subtitle="`${(item?.raw ?? item)?.items?.length || 0} gastos · Total ${formatMoney((item?.raw ?? item)?.totalAmount)}`"
+                />
+              </template>
+            </v-autocomplete>
+
+            <div v-if="editForm.expenses.length > 0" class="mt-3">
+              <div
+                v-for="(expense, idx) in editForm.expenses"
+                :key="idx"
+                class="d-flex align-center ga-2 mb-2"
+              >
+                <v-text-field
+                  v-model="expense.description"
+                  class="flex-grow-1"
+                  density="compact"
+                  hide-details
+                  label="Concepto"
+                  variant="solo-filled"
+                />
+
+                <div style="width: 130px;">
+                  <v-text-field
+                    v-model.number="expense.amount"
+                    density="compact"
+                    hide-details
+                    label="Monto ($)"
+                    min="0"
+                    prefix="$"
+                    step="0.01"
+                    type="number"
+                    variant="solo-filled"
+                  />
+                </div>
+
+                <v-btn
+                  color="error"
+                  icon="mdi-delete-outline"
+                  size="small"
+                  variant="text"
+                  @click="removeEditExpenseRow(idx)"
+                />
+              </div>
+
+              <v-alert
+                v-if="editAllocation.hasExpenseMismatch"
+                density="compact"
+                type="warning"
+                variant="tonal"
+              >
+                Marca al menos un producto para prorratear los gastos varios.
+              </v-alert>
+
+              <div v-else-if="editAllocation.expensesTotal > 0" class="text-caption text-primary font-weight-bold">
+                {{ formatMoney(editAllocation.expensesTotal) }} ÷ {{ editAllocation.eligibleUnits }} uds. = +{{ formatMoney(editAllocation.unitExpense) }} / unidad
+              </div>
+            </div>
+          </v-sheet>
+
           <div class="d-flex align-center ga-2 mb-3">
             <v-autocomplete
               v-model="editProduct"
@@ -575,15 +797,22 @@
 
           <v-list class="pa-0 mb-4">
             <v-list-item v-for="(item, index) in editForm.items" :key="item.productId" class="border rounded mb-2">
-              <v-list-item-title>{{ item.name }}</v-list-item-title>
+              <v-list-item-title class="d-flex align-center justify-space-between">
+                <span>{{ item.name }}</span>
 
-              <div class="d-flex align-center ga-2 mt-2">
+                <span v-if="editAllocation.items[index]?.expensePerUnit > 0" class="text-caption text-primary font-weight-bold">
+                  Real: {{ formatMoney(editAllocation.items[index].realUnitPrice) }}/ud.
+                </span>
+              </v-list-item-title>
+
+              <div class="d-flex align-center flex-wrap ga-2 mt-2">
                 <v-text-field
                   v-model.number="item.quantity"
                   density="compact"
                   hide-details
                   label="Cantidad"
                   min="1"
+                  style="max-width: 110px;"
                   type="number"
                 />
 
@@ -591,11 +820,23 @@
                   v-model.number="item.price"
                   density="compact"
                   hide-details
-                  label="Costo unitario"
+                  label="Costo proveedor"
                   min="0"
                   step="0.01"
+                  style="max-width: 150px;"
                   type="number"
                 />
+
+                <v-checkbox
+                  v-if="editAllocation.expensesTotal > 0"
+                  v-model="item.applyExpenses"
+                  color="primary"
+                  density="compact"
+                  hide-details
+                  label="Aplicar gastos"
+                />
+
+                <v-spacer />
 
                 <v-btn
                   color="error"
@@ -635,14 +876,20 @@
             </v-col>
           </v-row>
 
-          <div class="text-right text-h6 font-weight-bold">Total: ${{ editTotal().toFixed(2) }}</div>
+          <div class="text-right">
+            <div class="text-h6 font-weight-bold">Total Proveedor: {{ formatMoney(editAllocation.totalPurchase) }}</div>
+
+            <div v-if="editAllocation.expensesTotal > 0" class="text-body-2 text-primary font-weight-medium">
+              Gastos varios: {{ formatMoney(editAllocation.expensesTotal) }} · Costo Total Real: {{ formatMoney(editAllocation.totalRealCost) }}
+            </div>
+          </div>
         </v-card-text>
 
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="dialogEdit = false">Cancelar</v-btn>
 
-          <v-btn color="primary" :disabled="!editForm.providerId || editForm.items.length === 0" :loading="editLoading" @click="savePurchaseEdit">
+          <v-btn color="primary" :disabled="!canSaveEdit" :loading="editLoading" @click="savePurchaseEdit">
             Guardar cambios
           </v-btn>
         </v-card-actions>

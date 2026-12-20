@@ -29,6 +29,7 @@ export const useProductStore = defineStore('product', () => {
         product.quantity = pricing.stock ?? 0
         product.cost = pricing.baseCost
         product.lastCost = pricing.lastCost
+        product.lastBaseCost = pricing.lastBaseCost ?? pricing.lastCost
         product.recommendedPrice = pricing.recommendedPrice
         product.price = pricing.effectivePrice ?? 0
         product.priceSource = pricing.priceSource
@@ -45,9 +46,14 @@ export const useProductStore = defineStore('product', () => {
     try {
       await apiCall('post', url, item)
       await reload()
-      alertStore.showAlert('success', `Se ha agregado el producto ${item.name}`, 'Producto agregado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha agregado el producto ${name}` : 'Se ha agregado el producto correctamente',
+        'Producto agregado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar el producto')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar el producto')
       throw error
     }
   }
@@ -55,9 +61,14 @@ export const useProductStore = defineStore('product', () => {
     try {
       await apiCall('put', `${url}/${item.productId}`, item)
       await reload()
-      alertStore.showAlert('success', `Se ha editado el producto ${item.name}`, 'Producto editado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha editado el producto ${name}` : 'Se ha editado el producto correctamente',
+        'Producto editado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar el producto')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar el producto')
       throw error
     }
   }
@@ -65,9 +76,14 @@ export const useProductStore = defineStore('product', () => {
     try {
       await apiCall('delete', `${url}/${item.productId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha eliminado el producto ${item.name}`, 'Producto eliminado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha eliminado el producto ${name}` : 'Se ha eliminado el producto correctamente',
+        'Producto eliminado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al eliminar el producto')
+      alertStore.showAlert('error', error?.message, 'Fallo al eliminar el producto')
       throw error
     }
   }

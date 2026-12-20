@@ -1,6 +1,7 @@
 <script setup>
   import { computed, ref, watch } from 'vue'
   import { useAlertStore } from '../stores/alertStore'
+  import { OPERATING_EXPENSE_CATEGORIES } from '../stores/cashStore'
   import apiCall from '../utiliy/ApiCall'
   import { localDate } from '../utiliy/dates'
   import { exportToExcel } from '../utiliy/exportExcel'
@@ -87,6 +88,54 @@
         effectivePrice: row.effectivePrice,
       }),
     },
+    purchasesExpenses: {
+      title: 'Compras y gastos',
+      icon: 'mdi-cart-variant',
+      url: '/reportes/compras-gastos',
+      usesDates: true,
+      columns: [
+        { header: 'Compra #', key: 'purchaseLabel', width: 12 },
+        { header: 'Fecha', key: 'date', format: 'date' },
+        { header: 'Proveedor', key: 'providerName', width: 24 },
+        { header: 'Factura', key: 'supplierInvoiceNumber', width: 14 },
+        { header: 'Unidades', key: 'units', format: 'number' },
+        { header: 'Compras directas', key: 'directTotal', format: 'money', width: 18 },
+        { header: 'Grupo de gastos', key: 'expenseGroupName', width: 22 },
+        { header: 'Gastos varios', key: 'expensesTotal', format: 'money', width: 16 },
+        { header: 'Gasto / ud.', key: 'avgExpensePerUnit', format: 'money', width: 14 },
+        { header: 'Costo real total', key: 'realTotal', format: 'money', width: 18 },
+        { header: 'Estado', key: 'status', width: 12 },
+      ],
+      summary: totals => [
+        ['Compras directas', formatMoney(totals.directTotal)],
+        ['Gastos varios', formatMoney(totals.expensesTotal)],
+        ['Costo real total', formatMoney(totals.realTotal)],
+        ['Unidades compradas', formatNumber(totals.units, 0)],
+      ],
+      mapRow: row => ({ ...row, purchaseLabel: `#${row.purchaseId}` }),
+    },
+    operatingExpenses: {
+      title: 'Gastos operativos',
+      icon: 'mdi-cash-minus',
+      url: '/reportes/gastos-operativos',
+      usesDates: true,
+      usesCategoryFilter: true,
+      columns: [
+        { header: 'Fecha', key: 'date', format: 'date' },
+        { header: 'Categoría', key: 'category', width: 22 },
+        { header: 'Descripción', key: 'description', width: 30 },
+        { header: 'Método', key: 'method', width: 16 },
+        { header: 'USD', key: 'dolarValue', format: 'money' },
+        { header: 'Bs.', key: 'bsValue', format: 'money' },
+        { header: 'Tasa Bs/$', key: 'exchangeRate', format: 'number' },
+        { header: 'Usuario', key: 'userName', width: 14 },
+      ],
+      summary: totals => [
+        ['Total USD', formatMoney(totals.dolarValue)],
+        ['Total Bs.', formatMoney(totals.bsValue, 'Bs. ')],
+        ['Registros', formatNumber(totals.count, 0)],
+      ],
+    },
     payments: {
       title: 'Historial de pagos',
       icon: 'mdi-cash-multiple',
@@ -95,9 +144,9 @@
       usesTypeFilter: true,
       columns: [
         { header: 'Fecha', key: 'date', format: 'date' },
-        { header: 'Tipo', key: 'type' },
+        { header: 'Tipo', key: 'type', width: 16 },
         { header: 'Documento', key: 'documentLabel', width: 14 },
-        { header: 'Cliente / Proveedor', key: 'party', width: 28 },
+        { header: 'Cliente / Proveedor / Concepto', key: 'party', width: 28 },
         { header: 'Método', key: 'method', width: 16 },
         { header: 'Estado', key: 'status', width: 14 },
         { header: 'USD', key: 'dolarValue', format: 'money' },
@@ -107,8 +156,15 @@
       summary: totals => [
         ['Cobrado a clientes (confirmado)', formatMoney(totals.received)],
         ['Pagado a proveedores (confirmado)', formatMoney(totals.paidOut)],
+        ['Gastos operativos', formatMoney(totals.operatingExpenses)],
+        ['Flujo neto', formatMoney(totals.netCashFlow)],
       ],
-      mapRow: row => ({ ...row, documentLabel: `${row.type === 'Venta' ? 'Venta' : 'Compra'} #${row.documentId}` }),
+      mapRow: row => ({
+        ...row,
+        documentLabel: row.type === 'Gasto operativo'
+          ? `Gasto #${row.documentId}`
+          : `${row.type === 'Venta' ? 'Venta' : 'Compra'} #${row.documentId}`,
+      }),
     },
   }
 
@@ -117,6 +173,7 @@
   const endDate = ref(null)
   const onlyPending = ref(true)
   const paymentType = ref('todos')
+  const expenseCategory = ref(null)
   const loading = ref(false)
   const exporting = ref(false)
   const rows = ref([])
@@ -147,6 +204,7 @@
       }
       if (report.value.usesPendingFilter) params.onlyPending = onlyPending.value
       if (report.value.usesTypeFilter) params.type = paymentType.value
+      if (report.value.usesCategoryFilter) params.category = expenseCategory.value || undefined
       const response = await apiCall('get', report.value.url, params)
       const mapRow = report.value.mapRow
       rows.value = mapRow ? response.data.rows.map(row => mapRow(row)) : response.data.rows
@@ -154,13 +212,17 @@
     } catch (error) {
       rows.value = []
       totals.value = {}
-      alertStore.showAlert('error', error.message, `Fallo al generar: ${report.value.title}`)
+      alertStore.showAlert(
+        'error',
+        error?.message,
+        report.value?.title ? `Fallo al generar: ${report.value.title}` : 'Fallo al generar el reporte',
+      )
     } finally {
       loading.value = false
     }
   }
 
-  watch([tab, onlyPending, paymentType], loadReport, { immediate: true })
+  watch([tab, onlyPending, paymentType, expenseCategory], loadReport, { immediate: true })
 
   function setMonth () {
     const today = new Date()
@@ -220,7 +282,7 @@
     <div class="d-flex flex-wrap justify-space-between align-center ga-3 mb-4">
       <div>
         <h1 class="text-h4 font-weight-bold">Reportes</h1>
-        <p class="text-subtitle-2 text-grey">Cuentas por cobrar y por pagar, inventario valorizado e historial de pagos</p>
+        <p class="text-subtitle-2 text-grey">Cuentas por cobrar y por pagar, inventario valorizado, compras/gastos y flujo de pagos</p>
       </div>
 
       <div class="d-flex ga-2">
@@ -263,7 +325,7 @@
               hide-details
               label="Desde"
               type="date"
-              variant="outlined"
+              variant="solo-filled"
             />
           </v-col>
 
@@ -274,7 +336,7 @@
               hide-details
               label="Hasta"
               type="date"
-              variant="outlined"
+              variant="solo-filled"
             />
           </v-col>
 
@@ -301,9 +363,21 @@
             v-model="paymentType"
             density="compact"
             hide-details
-            :items="[{ title: 'Ventas y compras', value: 'todos' }, { title: 'Solo ventas', value: 'ventas' }, { title: 'Solo compras', value: 'compras' }]"
+            :items="[{ title: 'Todos (ventas, compras y gastos)', value: 'todos' }, { title: 'Solo ventas', value: 'ventas' }, { title: 'Solo compras', value: 'compras' }, { title: 'Solo gastos operativos', value: 'gastos' }]"
             label="Tipo"
-            variant="outlined"
+            variant="solo-filled"
+          />
+        </v-col>
+
+        <v-col v-if="report.usesCategoryFilter" cols="12" md="3">
+          <v-select
+            v-model="expenseCategory"
+            clearable
+            density="compact"
+            hide-details
+            :items="OPERATING_EXPENSE_CATEGORIES"
+            label="Categoría"
+            variant="solo-filled"
           />
         </v-col>
 
@@ -330,8 +404,9 @@
       </v-col>
     </v-row>
 
-    <v-card border elevation="0">
+    <v-card class="transparent-table" elevation="0">
       <v-data-table
+        class="custom-table"
         density="comfortable"
         :headers="tableHeaders"
         hover

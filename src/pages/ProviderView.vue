@@ -12,6 +12,7 @@
     { title: 'Nombre', value: 'name' },
     { title: 'Dirección', value: 'direction' },
     { title: 'Teléfono', value: 'phone' },
+    { title: 'RIF', value: 'rif' },
     { title: 'Compras', value: 'purchases' },
     { title: 'Deuda', value: 'debt' },
     authStore.hasRole('Administrador') ? { title: 'Acciones', value: 'actions' } : {},
@@ -20,6 +21,7 @@
     { title: 'Nombre', value: 'name', type: 'text' },
     { title: 'Dirección', value: 'direction', type: 'text' },
     { title: 'Teléfono', value: 'phone', type: 'text' },
+    { title: 'RIF', value: 'rif', type: 'text' },
   ])
 
   const subTableHeaders = ref([

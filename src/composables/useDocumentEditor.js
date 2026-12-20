@@ -26,6 +26,7 @@ export function useDocumentEditor (form, { defaultPrice }) {
         name: product.name,
         quantity: 1,
         price: Number(defaultPrice(product)) || 0,
+        applyExpenses: true,
       })
     }
     editProduct.value = null
@@ -44,17 +45,24 @@ export function groupMovementItems (movements = []) {
   const grouped = new Map()
   for (const movement of movements) {
     const quantity = Number(movement.quantity || 0)
-    const price = quantity > 0 ? Number(movement.subTotal || 0) / quantity : 0
+    const price = movement.unitPrice !== undefined && movement.unitPrice !== null
+      ? Number(movement.unitPrice)
+      : (quantity > 0 ? Number(movement.subTotal || 0) / quantity : 0)
+    const applyExpenses = movement.applyExpenses !== false
     const current = grouped.get(movement.productId)
     if (current) {
       current.quantity += quantity
       current.price = price || current.price
+      if (movement.applyExpenses !== undefined) {
+        current.applyExpenses = (current.applyExpenses ?? false) || applyExpenses
+      }
     } else {
       grouped.set(movement.productId, {
         productId: movement.productId,
         name: movement.product?.name || `Producto #${movement.productId}`,
         quantity,
         price,
+        ...(movement.applyExpenses === undefined ? {} : { applyExpenses }),
       })
     }
   }

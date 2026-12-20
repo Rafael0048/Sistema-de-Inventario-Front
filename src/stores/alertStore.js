@@ -9,10 +9,17 @@ export const useAlertStore = defineStore('alert', () => {
 
   })
   function showAlert (alertType, text, title) {
+    const safeType = alertType || 'info'
+    const safeText = (text === undefined || text === null || String(text).trim() === '')
+      ? (safeType === 'error' ? 'Ocurrió un error inesperado' : 'Operación completada')
+      : String(text)
+    const safeTitle = (title === undefined || title === null || String(title).trim() === '')
+      ? (safeType === 'error' ? 'Error' : 'Notificación')
+      : String(title)
     alertStatus.value = {
-      alertType,
-      text,
-      title,
+      alertType: safeType,
+      text: safeText,
+      title: safeTitle,
       openAlert: true,
     }
   }

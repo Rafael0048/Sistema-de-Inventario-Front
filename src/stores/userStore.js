@@ -47,9 +47,14 @@ export const useUserStore = defineStore('user', () => {
         password: user.password || undefined,
       })
       await reload()
-      alertStore.showAlert('success', `Se ha editado el usuario ${user.name}`, 'Usuario editado correctamente')
+      const name = user?.name || user?.userName
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha editado el usuario ${name}` : 'Se ha editado el usuario correctamente',
+        'Usuario editado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar el usuario')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar el usuario')
       throw error
     }
   }
@@ -58,7 +63,7 @@ export const useUserStore = defineStore('user', () => {
       await apiCall('put', `${url}/me/password`, { currentPassword, newPassword })
       alertStore.showAlert('success', 'Tu contraseña se actualizó correctamente', 'Contraseña actualizada')
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al cambiar la contraseña')
+      alertStore.showAlert('error', error?.message, 'Fallo al cambiar la contraseña')
       throw error
     }
   }
@@ -66,10 +71,15 @@ export const useUserStore = defineStore('user', () => {
     try {
       await apiCall('delete', `${url}/${item.userId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha eliminado el usuario ${item.name}`, 'Usuario eliminado correctamente')
+      const name = item?.name || item?.userName
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha eliminado el usuario ${name}` : 'Se ha eliminado el usuario correctamente',
+        'Usuario eliminado correctamente',
+      )
     } catch (error) {
       console.log(error)
-      alertStore.showAlert('error', error.message, 'Fallo al eliminar el usuario')
+      alertStore.showAlert('error', error?.message, 'Fallo al eliminar el usuario')
       throw error
     }
   }

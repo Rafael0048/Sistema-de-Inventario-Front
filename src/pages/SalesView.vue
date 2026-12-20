@@ -1,5 +1,5 @@
 <script setup>
-  import { onMounted, ref, watch } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
   import { groupMovementItems, useConfirmUndo, useDocumentEditor } from '../composables/useDocumentEditor'
   import { usePaymentConversion } from '../composables/useExchangeRate'
   import { useAuthStore } from '../stores/authStore'
@@ -7,6 +7,7 @@
   import { useProductStore } from '../stores/productStore'
   import { useSaleStore } from '../stores/saleStore'
   import { localDate } from '../utiliy/dates'
+  import { isForeignFxMethod, isVesMethod, PAYMENT_METHODS } from '../utiliy/paymentMethods'
   import { printReceipt } from '../utiliy/printHtml'
   const authStore = useAuthStore()
   const saleStore = useSaleStore()
@@ -25,7 +26,7 @@
     date: '',
     status: 'Confirmado',
     paymentStatus: 'Confirmado',
-    method: 'Efectivo',
+    method: 'Efectivo Bs',
     dolarValue: 0,
     bsValue: 0,
     items: [],
@@ -36,12 +37,30 @@
   const payment = ref({
     dolarValue: 0,
     bsValue: 0,
-    method: 'Efectivo',
+    method: 'Efectivo Bs',
     status: 'Confirmado',
     date: localDate(),
+    currencyAmount: 0,
+    currencyToUsdRate: 1,
   })
   // Tasa del dólar y sincronización USD ↔ Bs del diálogo de pago
   const { dolarPrice, isUserTypingBs, formatBsOnBlur } = usePaymentConversion(payment)
+  const foreignFxMethod = computed(() => isForeignFxMethod(payment.value.method))
+  const localVesMethod = computed(() => isVesMethod(payment.value.method))
+  const canAddPayment = computed(() => {
+    if (!(Number(payment.value.dolarValue) > 0) || !payment.value.method || !payment.value.status || !payment.value.date) return false
+    if (localVesMethod.value && (!(Number(payment.value.bsValue) > 0) || !(dolarPrice.value > 0))) return false
+    if (foreignFxMethod.value && (!(Number(payment.value.currencyAmount) > 0) || !(Number(payment.value.currencyToUsdRate) > 0))) return false
+    return true
+  })
+  watch(
+    () => [payment.value.method, payment.value.currencyAmount, payment.value.currencyToUsdRate],
+    ([method, amount, rate]) => {
+      if (['Efectivo EUR', 'Criptoactivo'].includes(method)) {
+        payment.value.dolarValue = Number(((Number(amount) || 0) * (Number(rate) || 0)).toFixed(2))
+      }
+    },
+  )
   const editingPaymentId = ref(null)
   const search = ref('')
   // Alterna entre ventas activas y anuladas (historial)
@@ -95,7 +114,13 @@
     { title: 'Estado', key: 'status', align: 'center' },
     { title: 'Acciones', key: 'actions', align: 'center', sortable: false },
   ]
-  const payMethods = ['Efectivo', 'Pago móvil', 'Transferencia', 'Crédito']
+  const payMethods = computed(() => {
+    const current = editForm.value.method
+    return current && !PAYMENT_METHODS.includes(current)
+      ? [current, ...PAYMENT_METHODS]
+      : PAYMENT_METHODS
+  })
+  const paymentMethods = PAYMENT_METHODS
   const statusOptions = ['Pendiente', 'Confirmado']
 
   onMounted(async () => {
@@ -139,7 +164,6 @@
         dolarValue: Number(editForm.value.dolarValue || 0),
         exchangeRate: dolarPrice.value || undefined,
         bsValue: Number(editForm.value.bsValue || 0),
-        userId: authStore.activeUser?.id || 1,
         items: editForm.value.items.map(item => ({
           productId: item.productId,
           quantity: Number(item.quantity),
@@ -158,7 +182,22 @@
 
   async function addPayment () {
     try {
-      await saleStore.addPayment({ ...payment.value, exchangeRate: dolarPrice.value || undefined }, selectedSale.value.saleId)
+      const isVesPayment = localVesMethod.value
+      let currencyAmount = Number(payment.value.dolarValue)
+      let currencyToUsdRate = 1
+      if (foreignFxMethod.value) {
+        currencyAmount = Number(payment.value.currencyAmount)
+        currencyToUsdRate = Number(payment.value.currencyToUsdRate)
+      } else if (isVesPayment) {
+        currencyAmount = Number(payment.value.bsValue)
+        currencyToUsdRate = dolarPrice.value > 0 ? 1 / dolarPrice.value : undefined
+      }
+      await saleStore.addPayment({
+        ...payment.value,
+        exchangeRate: dolarPrice.value || undefined,
+        currencyAmount,
+        currencyToUsdRate,
+      }, selectedSale.value.saleId)
       dialogPayment.value = false
 
       const updatedSale = saleStore.items.find(
@@ -172,9 +211,11 @@
       payment.value = {
         dolarValue: 0,
         bsValue: '0.00',
-        method: 'Efectivo',
+        method: 'Efectivo Bs',
         status: 'Confirmado',
         date: localDate(),
+        currencyAmount: 0,
+        currencyToUsdRate: 1,
       }
     } catch (error) {
       console.error('Error al registrar el pago:', error)
@@ -639,7 +680,7 @@
 
         <v-select
           v-model="payment.method"
-          :items="payMethods"
+          :items="paymentMethods"
           variant="solo-filled"
         />
 
@@ -659,11 +700,30 @@
           variant="solo-filled"
         />
 
-        <v-label text="Monto Pagado" />
+        <v-label text="Monto abonado (equivalente USD)" />
 
         <v-text-field
           v-model.number="payment.dolarValue"
+          :disabled="foreignFxMethod"
           step="0.01"
+          type="number"
+          variant="solo-filled"
+        />
+
+        <v-text-field
+          v-if="foreignFxMethod"
+          v-model.number="payment.currencyAmount"
+          :label="payment.method === 'Efectivo EUR' ? 'Monto recibido en EUR' : 'Monto recibido en cripto'"
+          step="0.0001"
+          type="number"
+          variant="solo-filled"
+        />
+
+        <v-text-field
+          v-if="foreignFxMethod"
+          v-model.number="payment.currencyToUsdRate"
+          :label="payment.method === 'Efectivo EUR' ? 'USD por EUR (tasa documentada)' : 'USD por unidad cripto (tasa documentada)'"
+          step="0.000001"
           type="number"
           variant="solo-filled"
         />
@@ -679,10 +739,20 @@
           @focus="isUserTypingBs = true"
         />
 
+        <v-alert
+          v-if="localVesMethod && !dolarPrice"
+          class="mt-3"
+          density="compact"
+          type="warning"
+          variant="tonal"
+        >
+          No hay una tasa VES/USD disponible. No se puede registrar un pago en bolívares hasta que se cargue la tasa.
+        </v-alert>
+
         <v-card-actions class="d-flex justify-end">
           <v-btn color="primary" variant="text" @click="dialogPayment = false">Cancelar</v-btn>
 
-          <v-btn color="primary" variant="outlined" @click="addPayment">Agregar Pago</v-btn>
+          <v-btn color="primary" :disabled="!canAddPayment" variant="outlined" @click="addPayment">Agregar Pago</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

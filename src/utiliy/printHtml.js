@@ -111,7 +111,11 @@ export function printReceipt (receipt) {
     <h2>Productos</h2>
     ${items}
     <div class="totals">
+      ${Number(receipt.taxAmount || 0) > 0 ? `<div><span>Subtotal</span><span>${escapeHtml(formatMoney(receipt.subtotal))}</span></div>` : ''}
+      ${Number(receipt.taxAmount || 0) > 0 ? `<div><span>IVA</span><span>${escapeHtml(formatMoney(receipt.taxAmount))}</span></div>` : ''}
+      ${Number(receipt.adjustment || 0) === 0 ? '' : `<div><span>Ajuste</span><span>${escapeHtml(formatMoney(receipt.adjustment))}</span></div>`}
       <div class="grand"><span>Total</span><span>${escapeHtml(formatMoney(receipt.total))}</span></div>
+      ${Number(receipt.igtf || 0) > 0 ? `<div><span>IGTF percibido</span><span>${escapeHtml(formatMoney(receipt.igtf))}</span></div>` : ''}
       <div><span>Pagado</span><span>${escapeHtml(formatMoney(receipt.paid))}</span></div>
       <div><span>Pendiente</span><span>${escapeHtml(formatMoney(receipt.pending))}</span></div>
     </div>

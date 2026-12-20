@@ -38,7 +38,7 @@
 <template>
   <v-dialog v-model="modelValue" max-width="500">
     <v-card>
-      <v-card-title>Editar {{ props.data.name }}</v-card-title>
+      <v-card-title>Editar {{ props.data?.name || (props.data?.lotId ? `Lote #${props.data.lotId}` : 'elemento') }}</v-card-title>
 
       <v-card-text>
         <v-form>

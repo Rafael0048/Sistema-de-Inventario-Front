@@ -4,6 +4,8 @@ import { nextTick, ref } from 'vue'
 import { groupMovementItems, useConfirmUndo, useDocumentEditor } from '../src/composables/useDocumentEditor.js'
 import { localDate } from '../src/utiliy/dates.js'
 import { escapeHtml, formatDate, formatMoney } from '../src/utiliy/format.js'
+import { isForeignFxMethod, isForeignMethod, isVesMethod } from '../src/utiliy/paymentMethods.js'
+import { calculatePurchaseAllocation, expensesTotal } from '../src/utiliy/purchaseExpenses.js'
 
 test('localDate usa la fecha local, no UTC', () => {
   // 22/11/2026 a las 23:30 hora local: con toISOString() en UTC-4 daba el 23
@@ -70,4 +72,41 @@ test('useConfirmUndo solo cierra si la anulación sale bien', async () => {
   assert.equal(ok.undoTarget.value, null)
   assert.equal(done, 1)
   assert.equal(ok.undoLoading.value, false)
+})
+
+test('paymentMethods clasifica correctamente métodos en VES, USD y divisas/cripto', () => {
+  assert.equal(isVesMethod('Pago móvil'), true)
+  assert.equal(isVesMethod('Zelle'), false)
+  assert.equal(isForeignMethod('Zelle'), true)
+  assert.equal(isForeignMethod('Criptoactivo'), true)
+  assert.equal(isForeignMethod('Efectivo Bs'), false)
+  assert.equal(isForeignFxMethod('Efectivo EUR'), true)
+  assert.equal(isForeignFxMethod('Efectivo USD'), false)
+})
+
+test('calculatePurchaseAllocation divide gastos varios entre las unidades seleccionadas', () => {
+  const expenses = [
+    { description: 'Peaje San Antonio', amount: 100 },
+    { description: 'Descarga del camión', amount: 60 },
+  ]
+  assert.equal(expensesTotal(expenses), 160)
+
+  const result = calculatePurchaseAllocation([
+    { productId: 1, name: 'Cemento', quantity: 100, price: 10, applyExpenses: true },
+    { productId: 2, name: 'Teja', quantity: 20, price: 5, applyExpenses: false },
+  ], expenses)
+
+  assert.equal(result.totalPurchase, 1100)
+  assert.equal(result.expensesTotal, 160)
+  assert.equal(result.totalRealCost, 1260)
+  assert.equal(result.eligibleUnits, 100)
+  assert.equal(result.unitExpense, 1.6)
+  assert.equal(result.hasExpenseMismatch, false)
+  assert.equal(result.items[0].realUnitPrice, 11.6)
+  assert.equal(result.items[1].realUnitPrice, 5)
+
+  const mismatch = calculatePurchaseAllocation([
+    { productId: 1, name: 'Cemento', quantity: 10, price: 10, applyExpenses: false },
+  ], expenses)
+  assert.equal(mismatch.hasExpenseMismatch, true)
 })

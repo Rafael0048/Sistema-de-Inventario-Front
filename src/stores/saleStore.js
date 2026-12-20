@@ -26,17 +26,24 @@ export const useSaleStore = defineStore('sale', () => {
       items.value = itemsRows
     } catch (error) {
       console.log(error)
-      alertStore.showAlert('error', error.message, 'Fallo al cargar las ventas')
+      alertStore.showAlert('error', error?.message, 'Fallo al cargar las ventas')
     }
   }
   async function addItem (item) {
     try {
       const response = await apiCall('post', url, item)
-      await reload()
-      alertStore.showAlert('success', `Se ha agregado la venta ${response.data.saleId}`, 'Venta agregada correctamente')
+      if (lastArgs.length > 0) {
+        await reload()
+      }
+      const saleId = response.data?.saleId
+      alertStore.showAlert(
+        'success',
+        saleId ? `Se ha agregado la venta #${saleId}` : 'Se ha agregado la venta correctamente',
+        'Venta agregada correctamente',
+      )
       return response.data
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar la venta')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar la venta')
       throw error
     }
   }
@@ -44,31 +51,46 @@ export const useSaleStore = defineStore('sale', () => {
     try {
       const response = await apiCall('put', `${url}/${item.saleId}`, item)
       await reload()
-      alertStore.showAlert('success', `Se ha editado la venta ${response.data.saleId}`, 'Venta editada correctamente')
+      const saleId = response.data?.saleId ?? item?.saleId
+      alertStore.showAlert(
+        'success',
+        saleId ? `Se ha editado la venta #${saleId}` : 'Se ha editado la venta correctamente',
+        'Venta editada correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar la venta')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar la venta')
       throw error
     }
   }
   async function deleteItem (item) {
     try {
-      const response = await apiCall('delete', `${url}/${item.saleId}`, { userId: item.userId || 1 })
+      const response = await apiCall('delete', `${url}/${item.saleId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha deshecho la venta ${item.saleId}`, 'Venta revertida correctamente')
+      const saleId = item?.saleId ?? response.data?.saleId
+      alertStore.showAlert(
+        'success',
+        saleId ? `Se ha deshecho la venta #${saleId}` : 'Se ha deshecho la venta correctamente',
+        'Venta revertida correctamente',
+      )
       return response
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al deshacer la venta')
+      alertStore.showAlert('error', error?.message, 'Fallo al deshacer la venta')
       throw error
     }
   }
-  async function undoSale (saleId, userId = 1) {
+  async function undoSale (saleId) {
     try {
-      const response = await apiCall('post', `${url}/undo/${saleId}`, { userId })
+      const response = await apiCall('post', `${url}/undo/${saleId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha deshecho la venta ${saleId}`, 'Venta revertida correctamente')
+      const id = saleId ?? response.data?.saleId
+      alertStore.showAlert(
+        'success',
+        id ? `Se ha deshecho la venta #${id}` : 'Se ha deshecho la venta correctamente',
+        'Venta revertida correctamente',
+      )
       return response
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al deshacer la venta')
+      alertStore.showAlert('error', error?.message, 'Fallo al deshacer la venta')
       throw error
     }
   }
@@ -77,29 +99,41 @@ export const useSaleStore = defineStore('sale', () => {
       const response = await apiCall('get', `${url}/${saleId}/recibo`)
       return response.data
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al obtener el recibo')
+      alertStore.showAlert('error', error?.message, 'Fallo al obtener el recibo')
       throw error
     }
   }
   async function addPayment (payment, saleId) {
     try {
       payment.saleId = saleId
-      await apiCall('post', `${url}/payment`, payment)
+      const response = await apiCall('post', `${url}/payment`, payment)
       await reload()
-      alertStore.showAlert('success', `Se ha agregado el pago de ${payment.dolarValue} USD`, 'Pago agregado correctamente')
+      const amount = payment?.dolarValue ?? response.data?.dolarValue
+      const hasAmount = amount !== undefined && amount !== null && amount !== ''
+      alertStore.showAlert(
+        'success',
+        hasAmount ? `Se ha agregado el pago de ${amount} USD` : 'Se ha agregado el pago correctamente',
+        'Pago agregado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar el pago')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar el pago')
       throw error
     }
   }
   async function editPayment (paymentId, payment) {
     try {
       console.log(payment)
-      await apiCall('put', `${url}/payment/${paymentId}`, payment)
+      const response = await apiCall('put', `${url}/payment/${paymentId}`, payment)
       await reload()
-      alertStore.showAlert('success', `Se ha editado el pago de ${payment.dolarValue} USD`, 'Pago editado correctamente')
+      const amount = payment?.dolarValue ?? response.data?.dolarValue
+      const hasAmount = amount !== undefined && amount !== null && amount !== ''
+      alertStore.showAlert(
+        'success',
+        hasAmount ? `Se ha editado el pago de ${amount} USD` : 'Se ha editado el pago correctamente',
+        'Pago editado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar el pago')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar el pago')
       throw error
     }
   }

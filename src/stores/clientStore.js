@@ -22,16 +22,21 @@ export const useClientStore = defineStore('client', () => {
       items.value = response.data.rows
       itemCount.value = response.data.count
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al obtener los cliente')
+      alertStore.showAlert('error', error?.message, 'Fallo al obtener los clientes')
     }
   }
   async function addItem (item) {
     try {
-      await apiCall('post', url, item)
+      const response = await apiCall('post', url, item)
       await reload()
-      alertStore.showAlert('success', `Se ha agregado al cliente ${item.name}`, 'Cliente agregado correctamente')
+      const name = item?.name || response.data?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha agregado al cliente ${name}` : 'Se ha agregado el cliente correctamente',
+        'Cliente agregado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al agregar el cliente')
+      alertStore.showAlert('error', error?.message, 'Fallo al agregar el cliente')
       throw error
     }
   }
@@ -39,9 +44,14 @@ export const useClientStore = defineStore('client', () => {
     try {
       await apiCall('put', `${url}/${item.clientId}`, item)
       await reload()
-      alertStore.showAlert('success', `Se ha editado al cliente ${item.name}`, 'Cliente editado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha editado al cliente ${name}` : 'Se ha editado el cliente correctamente',
+        'Cliente editado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al editar el cliente')
+      alertStore.showAlert('error', error?.message, 'Fallo al editar el cliente')
       throw error
     }
   }
@@ -49,9 +59,14 @@ export const useClientStore = defineStore('client', () => {
     try {
       await apiCall('delete', `${url}/${item.clientId}`)
       await reload()
-      alertStore.showAlert('success', `Se ha eliminado al cliente ${item.name}`, 'Cliente eliminado correctamente')
+      const name = item?.name
+      alertStore.showAlert(
+        'success',
+        name ? `Se ha eliminado al cliente ${name}` : 'Se ha eliminado el cliente correctamente',
+        'Cliente eliminado correctamente',
+      )
     } catch (error) {
-      alertStore.showAlert('error', error.message, 'Fallo al eliminar el cliente')
+      alertStore.showAlert('error', error?.message, 'Fallo al eliminar el cliente')
       throw error
     }
   }

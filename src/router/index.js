@@ -1,18 +1,22 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
-import Clients from '../pages/ClientesView.vue'
-import Home from '../pages/Home.vue'
-import Login from '../pages/Login.vue'
-import LotsMovements from '../pages/LotsMovements.vue'
-import Products from '../pages/ProductsView.vue'
-import ProviderView from '../pages/ProviderView.vue'
-import PurchaseForm from '../pages/PurchaseForm.vue'
-import PurchaseView from '../pages/PurchaseView.vue'
-import SalesForm from '../pages/SalesForm.vue'
-import SalesView from '../pages/SalesView.vue'
-import UsersView from '../pages/UsersView.vue'
 import { useAuthStore } from '../stores/authStore.js'
+
+const Clients = () => import('../pages/ClientesView.vue')
+const Home = () => import('../pages/Home.vue')
+const Login = () => import('../pages/Login.vue')
+const LotsMovements = () => import('../pages/LotsMovements.vue')
+const Products = () => import('../pages/ProductsView.vue')
+const ProviderView = () => import('../pages/ProviderView.vue')
+const PurchaseForm = () => import('../pages/PurchaseForm.vue')
+const PurchaseView = () => import('../pages/PurchaseView.vue')
+const SalesForm = () => import('../pages/SalesForm.vue')
+const SalesView = () => import('../pages/SalesView.vue')
+const UsersView = () => import('../pages/UsersView.vue')
 // Carga diferida: la página de reportes incluye la exportación a Excel
 const ReportsView = () => import('../pages/ReportsView.vue')
+const FiscalView = () => import('../pages/FiscalView.vue')
+const ExpenseGroupsView = () => import('../pages/ExpenseGroupsView.vue')
+const CashView = () => import('../pages/CashView.vue')
 
 // En Electron empaquetado la app se abre como file://: no hay servidor que resuelva
 // rutas como /ventas, así que se usa el historial con hash (#/ventas).
@@ -25,7 +29,7 @@ const router = createRouter({
       path: '/',
       name: 'Home',
       component: Home,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: 'Inicio' },
     },
     {
       path: '/login',
@@ -36,59 +40,79 @@ const router = createRouter({
       path: '/productos',
       name: 'Productos',
       component: Products,
-      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'] },
+      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'], title: 'Productos' },
     },
     {
       path: '/clientes',
       name: 'Clientes',
       component: Clients,
-      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'] },
+      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'], title: 'Clientes' },
     },
     {
       path: '/registrarVenta',
       name: 'RegistrarVenta',
       component: SalesForm,
-      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'] },
+      meta: { requiresAuth: true, roles: ['Vendedor', 'Administrador'], title: 'Nueva venta' },
     },
     {
       path: '/ventas',
       name: 'Ventas',
       component: SalesView,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Historial de ventas' },
     },
     {
       path: '/usuarios',
       name: 'Usuarios',
       component: UsersView,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Usuarios' },
     },
     {
       path: '/movimientos',
       component: LotsMovements,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
-
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Movimientos y lotes' },
     },
     {
       path: '/proveedores',
       component: ProviderView,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
-
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Proveedores' },
     },
     {
       path: '/registrarCompra',
       component: PurchaseForm,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Nueva compra' },
     },
     {
       path: '/compras',
       component: PurchaseView,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Historial de compras' },
+    },
+    {
+      path: '/gastos',
+      name: 'Gastos',
+      component: ExpenseGroupsView,
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Gastos de compra' },
+    },
+    {
+      path: '/caja',
+      name: 'Caja',
+      component: CashView,
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Caja y gastos' },
     },
     {
       path: '/reportes',
       name: 'Reportes',
       component: ReportsView,
-      meta: { requiresAuth: true, roles: ['Administrador'] },
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Reportes' },
+    },
+    {
+      path: '/fiscal',
+      name: 'Fiscal',
+      component: FiscalView,
+      meta: { requiresAuth: true, roles: ['Administrador'], title: 'Fiscal' },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
 

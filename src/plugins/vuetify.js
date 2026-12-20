@@ -9,14 +9,17 @@ import '@mdi/font/css/materialdesignicons.css'
 import '../styles/layers.css'
 import 'vuetify/styles'
 
+const savedTheme = typeof localStorage !== 'undefined' && localStorage.getItem('appTheme') === 'light'
+  ? 'light'
+  : 'dark'
+
 export default createVuetify({
   theme: {
-    defaultTheme: 'dark',
+    defaultTheme: savedTheme,
     themes: {
       dark: {
         dark: true,
         colors: {
-
           background: '#121212',
           surface: '#18181c',
           primary: '#3262a8',
@@ -25,6 +28,20 @@ export default createVuetify({
           error: '#FF5252',
           success: '#4CAF50',
           warning: '#FB8C00',
+        },
+      },
+      light: {
+        dark: false,
+        colors: {
+          background: '#F4F6F9',
+          surface: '#FFFFFF',
+          primary: '#3262a8',
+          secondary: '#5C6B73',
+          accent: '#1867C0',
+          error: '#D32F2F',
+          success: '#2E7D32',
+          warning: '#ED6C02',
+          info: '#0288D1',
         },
       },
     },

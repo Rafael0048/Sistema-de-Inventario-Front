@@ -27,14 +27,21 @@ export const useAuthStore = defineStore('auth', () => {
         userName: decoded.userName || decoded.username || null,
         role: decoded.role || decoded.rol || null,
         id: decoded.userId || null,
+        exp: decoded.exp || null,
       }
     } catch (error) {
       console.error('Error al decodificar el token:', error)
-      return { userName: null, role: null, id: null }
+      return { userName: null, role: null, id: null, exp: null }
     }
   })
 
-  const isAuthenticated = computed(() => !!token.value)
+  const isAuthenticated = computed(() => {
+    if (!token.value) {
+      return false
+    }
+    const exp = activeUser.value.exp
+    return !exp || exp * 1000 > Date.now()
+  })
 
   function hasRole (requiredRoles) {
     if (!activeUser.value.role) {
@@ -55,7 +62,11 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('userToken', newToken)
     token.value = newToken
 
-    alertStore.showAlert('success', `Bienvenido ${activeUser.value.userName}`, 'Sesión iniciada')
+    alertStore.showAlert(
+      'success',
+      activeUser.value?.userName ? `Bienvenido ${activeUser.value.userName}` : 'Bienvenido',
+      'Sesión iniciada',
+    )
     return response.data.message
   }
 

@@ -14,16 +14,23 @@ export const useDashboardStore = defineStore('dashboard', () => {
     totalClients: 0,
     totalProviders: 0,
     totalPurchasesAmount: 0,
+    totalPurchaseExpenses: 0,
+    totalRealPurchasesAmount: 0,
     totalPaymentsAmount: 0,
     totalDebt: 0,
     pendingProvidersCount: 0,
     lowStockLotsCount: 0,
     totalSalesAmount: 0,
     totalProfit: 0,
+    totalOperatingExpenses: 0,
+    netProfit: 0,
+    netMargin: 0,
     totalPendingPayments: 0,
     totalPaymentsProviderAmount: 0,
     salesData: [],
     purchasesData: [],
+    realPurchasesData: [],
+    realPurchasesDates: [],
   })
   const topSellingProducts = ref([])
 
@@ -147,8 +154,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
   }])
 
   const expensesSeries = computed(() => [{
-    name: 'Compras',
+    name: 'Compras directas',
     data: kpis.value.purchasesData || [],
+  }])
+  const realExpensesSeries = computed(() => [{
+    name: 'Gastos totales',
+    data: kpis.value.realPurchasesData || [],
   }])
   // dates: etiquetas del eje X (un día por punto) para que el tooltip muestre la fecha
   const getSparklineOptions = (color = '#CFD8DC', dates = []) => ({
@@ -197,6 +208,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     topSellingSeries,
     salesSeries,
     expensesSeries,
+    realExpensesSeries,
     getSparklineOptions,
   }
 })

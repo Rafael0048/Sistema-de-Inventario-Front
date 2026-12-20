@@ -163,7 +163,7 @@
     </v-row>
 
     <v-row v-if="isAdmin">
-      <v-col cols="12" md="4">
+      <v-col cols="12" lg="3" sm="6">
         <v-card>
           <v-card-item title="Clientes Registrados">
             <template #prepend>
@@ -192,7 +192,7 @@
 
       </v-col>
 
-      <v-col cols="12" md="4">
+      <v-col cols="12" lg="3" sm="6">
         <v-card class="pa-4 rounded-lg h-100" elevation="1">
           <div class="text-h4 font-weight-bold">
             {{ formatMoney(dashboardStore.kpis.totalSalesAmount) }}
@@ -211,19 +211,44 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="4">
+      <v-col cols="12" lg="3" sm="6">
         <v-card class="pa-4 rounded-lg h-100" elevation="1">
           <div class="text-h4 font-weight-bold">
             {{ formatMoney(dashboardStore.kpis.totalPurchasesAmount) }}
           </div>
 
-          <div class="text-caption text-medium-emphasis mb-3">Compras</div>
+          <div class="text-caption text-medium-emphasis">Compras directas</div>
+
+          <div class="text-caption text-medium-emphasis mb-2">Solo mercancía</div>
 
           <div style="height: 70px;">
             <apexchart
               height="100%"
-              :options="dashboardStore.getSparklineOptions('#FF6384', dashboardStore.kpis.purchasesDates)"
+              :options="dashboardStore.getSparklineOptions('#1867C0', dashboardStore.kpis.purchasesDates)"
               :series="dashboardStore.expensesSeries"
+              type="area"
+            />
+          </div>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" lg="3" sm="6">
+        <v-card class="pa-4 rounded-lg h-100" elevation="1">
+          <div class="text-h4 font-weight-bold">
+            {{ formatMoney(dashboardStore.kpis.totalRealPurchasesAmount) }}
+          </div>
+
+          <div class="text-caption text-medium-emphasis">Gastos totales</div>
+
+          <div class="text-caption text-medium-emphasis mb-2">
+            Incluye {{ formatMoney(dashboardStore.kpis.totalPurchaseExpenses) }} en gastos varios
+          </div>
+
+          <div style="height: 70px;">
+            <apexchart
+              height="100%"
+              :options="dashboardStore.getSparklineOptions('#FF6384', dashboardStore.kpis.realPurchasesDates)"
+              :series="dashboardStore.realExpensesSeries"
               type="area"
             />
           </div>
@@ -245,6 +270,16 @@
 
           <div class="text-caption text-medium-emphasis">
             Margen {{ dashboardStore.kpis.profitMargin ?? 0 }}% · Costo de lo vendido {{ formatMoney(dashboardStore.kpis.costOfGoodsSold) }}
+          </div>
+
+          <v-divider class="my-2" />
+
+          <div class="d-flex justify-space-between align-center text-caption">
+            <span class="text-medium-emphasis">Gastos op.: {{ formatMoney(dashboardStore.kpis.totalOperatingExpenses) }}</span>
+
+            <span class="font-weight-bold" :class="(dashboardStore.kpis.netProfit ?? 0) < 0 ? 'text-error' : 'text-success'">
+              Neta: {{ formatMoney(dashboardStore.kpis.netProfit) }}
+            </span>
           </div>
         </v-card>
       </v-col>

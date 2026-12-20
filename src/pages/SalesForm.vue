@@ -7,8 +7,10 @@
   import { useClientStore } from '../stores/clientStore'
   import { useProductStore } from '../stores/productStore'
   import { useSaleStore } from '../stores/saleStore'
+  import apiCall from '../utiliy/ApiCall'
   import { localDate } from '../utiliy/dates'
   import { formatMoney } from '../utiliy/format'
+  import { isForeignFxMethod, isForeignMethod, isVesMethod, PAYMENT_METHODS } from '../utiliy/paymentMethods'
   import { printReceipt } from '../utiliy/printHtml'
   const authStore = useAuthStore()
   const alertStore = useAlertStore()
@@ -18,21 +20,42 @@
   const loading = ref(false)
   const selectedClient = ref(null)
   const selectedProductInput = ref(null)
+  const fiscalRates = ref({ enabled: false, taxpayerType: 'Ordinario', generalRate: 16, reducedRate: 8, luxuryRate: 31, igtfAgent: false, igtfRate: 3 })
   const payment = ref({
     dolarValue: 0,
     bsValue: 0,
-    // method : '',
-    // status : ''
+    currencyAmount: 0,
+    currencyToUsdRate: 1,
   })
   // Tasa del dólar y sincronización USD ↔ Bs
-  const { dolarPrice, isUserTypingBs, formatBsOnBlur } = usePaymentConversion(payment)
+  const { dolarPrice, rateSource, setManualExchangeRate, isUserTypingBs, formatBsOnBlur } = usePaymentConversion(payment)
+  const manualRateInput = ref('')
   const cartItems = ref([])
-  const payMethods = ['Efectivo', 'Pago móvil', 'Transferencia']
+  const payMethods = PAYMENT_METHODS
   const statusOptions = ['Pendiente', 'Confirmado']
+  const foreignFxMethod = computed(() => isForeignFxMethod(payment.value.method))
+  const localVesMethod = computed(() => isVesMethod(payment.value.method))
+  watch(
+    () => [payment.value.method, payment.value.currencyAmount, payment.value.currencyToUsdRate],
+    ([method, amount, rate]) => {
+      if (isForeignFxMethod(method)) {
+        payment.value.dolarValue = Number(((Number(amount) || 0) * (Number(rate) || 0)).toFixed(2))
+      }
+    },
+  )
   onMounted(async () => {
     // itemsPerPage = -1: todos los productos con stock y todos los clientes (antes solo llegaban 10)
-    await productStore.getItem(1, -1, null, null, true)
-    await clientStore.getItem(1, -1)
+    await Promise.all([
+      productStore.getItem(1, -1, null, null, true),
+      clientStore.getItem(1, -1),
+      apiCall('get', '/fiscal/rates')
+        .then(res => {
+          fiscalRates.value = res.data
+        })
+        .catch(() => {
+          fiscalRates.value = { enabled: false }
+        }),
+    ])
   })
 
   function addProductToCart (product) {
@@ -49,6 +72,7 @@
       cartItems.value.push({
         productId: product.productId,
         name: product.name,
+        taxType: product.taxType || 'G',
         quantity: 1,
         totalQuantity: product.quantity,
         price: initialPrice,
@@ -64,19 +88,56 @@
     cartItems.value.splice(index, 1)
   }
 
-  const totalSale = computed(() => {
+  const subtotalSale = computed(() => {
     return cartItems.value.reduce((sum, item) => sum + (item.quantity * item.price), 0)
   })
 
-  // El monto pagado arranca igual al total; el equivalente en Bs lo calcula usePaymentConversion
+  const taxAmount = computed(() => {
+    if (!fiscalRates.value.enabled || fiscalRates.value.taxpayerType === 'Formal') return 0
+    const rateMap = {
+      G: Number(fiscalRates.value.generalRate || 0),
+      R: Number(fiscalRates.value.reducedRate || 0),
+      A: Number(fiscalRates.value.luxuryRate || 0),
+      E: 0,
+    }
+    const bases = { G: 0, R: 0, A: 0 }
+    for (const item of cartItems.value) {
+      const type = item.taxType || 'G'
+      if (bases[type] !== undefined) {
+        bases[type] += Number(item.quantity) * Number(item.price)
+      }
+    }
+    const tax = Object.entries(bases).reduce((sum, [type, base]) => {
+      return sum + Math.round((base * rateMap[type] / 100) * 100) / 100
+    }, 0)
+    return Math.round(tax * 100) / 100
+  })
+
+  const totalSale = computed(() => Math.round((subtotalSale.value + taxAmount.value) * 100) / 100)
+
+  const igtfAmount = computed(() => {
+    if (!fiscalRates.value.enabled || !fiscalRates.value.igtfAgent || !isForeignMethod(payment.value.method)) return 0
+    const base = Math.min(Math.max(Number(payment.value.dolarValue) || 0, 0), totalSale.value)
+    return Math.round((base * Number(fiscalRates.value.igtfRate || 0) / 100) * 100) / 100
+  })
+
+  function applyManualRate () {
+    const val = Number(manualRateInput.value)
+    if (val > 0) setManualExchangeRate(val)
+  }
+
+  // El monto pagado arranca igual al total con IVA; el equivalente en Bs lo calcula usePaymentConversion
   watch(totalSale, newTotal => {
     payment.value.dolarValue = newTotal
   }, { immediate: true })
 
   const canSubmit = computed(() => {
     if (cartItems.value.length === 0 || !selectedClient.value) return false
-    // Con monto 0 es una venta a crédito: no hace falta método ni estado del pago
-    if (Number(payment.value.dolarValue) > 0) return !!payment.value.method && !!payment.value.status
+    const amount = Number(payment.value.dolarValue) || 0
+    if (!payment.value.method) return amount === 0
+    if (amount <= 0 || !payment.value.status) return false
+    if (localVesMethod.value && (!(Number(payment.value.bsValue) > 0) || !(dolarPrice.value > 0))) return false
+    if (foreignFxMethod.value && (!(Number(payment.value.currencyAmount) > 0) || !(Number(payment.value.currencyToUsdRate) > 0))) return false
     return true
   })
 
@@ -84,6 +145,16 @@
     if (!selectedClient.value) return alertStore.showAlert('warning', 'Selecciona un cliente', 'Datos incompletos')
     if (cartItems.value.length === 0) return alertStore.showAlert('warning', 'Agrega al menos un producto', 'Datos incompletos')
 
+    const isVesPayment = localVesMethod.value
+    let currencyAmount = Number(payment.value.dolarValue)
+    let currencyToUsdRate = 1
+    if (foreignFxMethod.value) {
+      currencyAmount = Number(payment.value.currencyAmount)
+      currencyToUsdRate = Number(payment.value.currencyToUsdRate)
+    } else if (isVesPayment) {
+      currencyAmount = Number(payment.value.bsValue)
+      currencyToUsdRate = dolarPrice.value > 0 ? 1 / dolarPrice.value : undefined
+    }
     const salePayload = {
       date: localDate(),
       totalSale: totalSale.value,
@@ -93,6 +164,8 @@
       dolarValue: payment.value.dolarValue,
       bsValue: payment.value.bsValue,
       exchangeRate: dolarPrice.value || undefined,
+      currencyAmount,
+      currencyToUsdRate,
       items: cartItems.value.map(item => ({
         productId: item.productId,
         lotId: item.lotId,
@@ -109,7 +182,12 @@
       selectedClient.value = null
       selectedProductInput.value = null
       cartItems.value = []
-      payment.value = { dolarValue: 0, bsValue: 0 }
+      payment.value = {
+        dolarValue: 0,
+        bsValue: 0,
+        currencyAmount: 0,
+        currencyToUsdRate: 1,
+      }
       // Recargar para mostrar el stock actualizado
       await productStore.getItem(1, -1, null, null, true)
     } catch {
@@ -251,6 +329,7 @@
 
                 <v-select
                   v-model="payment.method"
+                  clearable
                   :items="payMethods"
                   placeholder="Pago movil"
                   variant="solo-filled"
@@ -258,15 +337,67 @@
               </v-col>
 
               <v-col cols="12" sm="6">
-                <v-label text="Monto Pagado" />
+                <v-label text="Monto abonado (equivalente USD)" />
 
                 <v-text-field
                   v-model.number="payment.dolarValue"
+                  :disabled="foreignFxMethod"
                   prefix="$"
                   step="0.01"
                   type="number"
                   variant="solo-filled"
                 />
+              </v-col>
+
+              <v-col v-if="foreignFxMethod" cols="12" sm="6">
+                <v-text-field
+                  v-model.number="payment.currencyAmount"
+                  :label="payment.method === 'Efectivo EUR' ? 'Monto recibido en EUR' : 'Monto recibido en cripto'"
+                  step="0.0001"
+                  type="number"
+                  variant="solo-filled"
+                />
+              </v-col>
+
+              <v-col v-if="foreignFxMethod" cols="12" sm="6">
+                <v-text-field
+                  v-model.number="payment.currencyToUsdRate"
+                  :label="payment.method === 'Efectivo EUR' ? 'USD por EUR (tasa documentada)' : 'USD por unidad cripto (tasa documentada)'"
+                  step="0.000001"
+                  type="number"
+                  variant="solo-filled"
+                />
+              </v-col>
+            </v-row>
+
+            <v-alert
+              v-if="localVesMethod && !dolarPrice"
+              class="mb-3"
+              density="compact"
+              type="warning"
+              variant="tonal"
+            >
+              No se pudo obtener la tasa BCV automáticamente. Ingresa una tasa manual para continuar.
+            </v-alert>
+
+            <v-row v-if="!dolarPrice || rateSource === 'manual' || rateSource === 'cache'" class="mb-2" dense>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model.number="manualRateInput"
+                  density="compact"
+                  hide-details
+                  label="Tasa manual Bs/USD"
+                  :placeholder="dolarPrice ? String(dolarPrice) : 'Ej. 36.50'"
+                  step="0.01"
+                  type="number"
+                  variant="outlined"
+                />
+              </v-col>
+
+              <v-col class="d-flex align-center" cols="12" sm="6">
+                <v-btn color="primary" size="small" variant="tonal" @click="applyManualRate">
+                  Aplicar tasa
+                </v-btn>
               </v-col>
             </v-row>
 
@@ -317,9 +448,24 @@
 
           <v-divider class="my-4" />
 
-          <div class="d-flex justify-space-between align-center mb-6">
+          <div v-if="fiscalRates.enabled" class="d-flex justify-space-between align-center mb-2 text-body-2">
+            <span>Subtotal</span>
+            <span>${{ subtotalSale.toFixed(2) }}</span>
+          </div>
+
+          <div v-if="fiscalRates.enabled" class="d-flex justify-space-between align-center mb-2 text-body-2">
+            <span>IVA</span>
+            <span>${{ taxAmount.toFixed(2) }}</span>
+          </div>
+
+          <div class="d-flex justify-space-between align-center mb-4">
             <span class="text-h6 font-weight-medium">Total</span>
             <span class="text-h5 font-weight-bold text-primary">${{ totalSale.toFixed(2) }}</span>
+          </div>
+
+          <div v-if="igtfAmount > 0" class="d-flex justify-space-between align-center mb-4 text-body-2 text-warning">
+            <span>IGTF estimado ({{ fiscalRates.igtfRate }}%)</span>
+            <span class="font-weight-bold">${{ igtfAmount.toFixed(2) }}</span>
           </div>
 
           <div class="d-flex justify-space-between align-center mb-6">

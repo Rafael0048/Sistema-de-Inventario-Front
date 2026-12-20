@@ -1,9 +1,8 @@
 <script setup>
   import { onMounted, ref } from 'vue'
-  import AddModal from './AddModal.vue'
+  import { formatMoney } from '@/utiliy/format'
   import DeleteModal from './DeleteModal.vue'
   import EditModal from './EditModal.vue'
-  const items = ref({})
   const data = ref({})
   const openModal = ref(false)
   const openDeleteModal = ref(false)
@@ -60,6 +59,20 @@
       :items-per-page-text="`${props.nameSpace} por página `"
       :no-data-text="`No se han encontrado ${props.nameSpace} `"
     >
+      <template #item.basePrice="{ item }">
+        {{ formatMoney(item.basePrice ?? item.price) }}
+      </template>
+
+      <template #item.expensePerUnit="{ item }">
+        <span :class="Number(item.expensePerUnit) > 0 ? 'text-primary font-weight-medium' : 'text-medium-emphasis'">
+          {{ Number(item.expensePerUnit) > 0 ? `+${formatMoney(item.expensePerUnit)}` : formatMoney(0) }}
+        </span>
+      </template>
+
+      <template #item.price="{ item }">
+        <span class="font-weight-bold">{{ formatMoney(item.price) }}</span>
+      </template>
+
       <template #item.actions="{ item }">
         <template v-if="props.nameSpace!='Compras'">
           <v-hover v-slot="{ isHovering, props: hoverProps }">

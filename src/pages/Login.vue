@@ -1,6 +1,8 @@
 <script setup>
   import { ref } from 'vue'
+  import { useRouter } from 'vue-router'
   import { useAuthStore } from '../stores/authStore'
+  const router = useRouter()
   const loading = ref(false)
   const authStore = useAuthStore()
   const user = ref({
@@ -9,12 +11,14 @@
   })
   const errorAuth = ref('')
   async function loginUser () {
+    errorAuth.value = ''
+    loading.value = true
     try {
-      loading.value = true
-      const response = await authStore.loginUser(user.value)
-      loading.value = false
+      await authStore.loginUser(user.value)
+      await router.push('/')
     } catch (error) {
       errorAuth.value = error.message
+    } finally {
       loading.value = false
     }
   }
@@ -29,7 +33,7 @@
       </v-card-item>
 
       <v-card-text>
-        <v-form>
+        <v-form @submit.prevent="loginUser">
           <v-label text="Usuario" />
 
           <v-text-field
@@ -58,7 +62,7 @@
             color="primary"
             :loading="loading"
             size="large"
-            @click="loginUser()"
+            type="submit"
           >
             Iniciar Sesión
           </v-btn>
