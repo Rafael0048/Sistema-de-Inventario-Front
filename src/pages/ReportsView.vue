@@ -268,7 +268,7 @@
       <div><h1>${BUSINESS_NAME}</h1><div class="muted">${report.value.title}</div></div>
       <div style="text-align:right"><div>${periodLabel.value}</div><div class="muted">Generado: ${new Date().toLocaleString('es-VE')}</div></div>
     </div>
-    <div class="totals" style="margin-left:0;width:360px">${summary}</div>
+    <div class="totals" style="margin-left:0;max-width:360px;width:100%">${summary}</div>
     ${htmlTable(report.value.columns.map(c => ({
       ...c,
       format: c.format === 'percent' ? v => (v === null || v === undefined ? '—' : `${Number(v)}%`) : (c.format === 'number' ? v => formatNumber(v) : c.format),
@@ -278,14 +278,14 @@
 </script>
 
 <template>
-  <v-container class="pa-6" fluid>
+  <v-container class="pa-3 pa-sm-6 pb-16" fluid>
     <div class="d-flex flex-wrap justify-space-between align-center ga-3 mb-4">
       <div>
         <h1 class="text-h4 font-weight-bold">Reportes</h1>
         <p class="text-subtitle-2 text-grey">Cuentas por cobrar y por pagar, inventario valorizado, compras/gastos y flujo de pagos</p>
       </div>
 
-      <div class="d-flex ga-2">
+      <div class="d-flex flex-wrap ga-2">
         <v-btn
           color="success"
           :disabled="loading || rows.length === 0"
@@ -340,7 +340,7 @@
             />
           </v-col>
 
-          <v-col class="d-flex ga-2" cols="12" md="auto">
+          <v-col class="d-flex flex-wrap ga-2" cols="12" md="auto">
             <v-btn color="primary" :loading="loading" prepend-icon="mdi-filter" @click="loadReport">Filtrar</v-btn>
             <v-btn variant="tonal" @click="setMonth">Este mes</v-btn>
             <v-btn variant="text" @click="clearDates">Todo</v-btn>

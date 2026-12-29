@@ -63,5 +63,5 @@ export async function exportToExcel ({ filename, sheetName = 'Datos', title, col
   document.body.append(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
 }

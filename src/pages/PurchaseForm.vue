@@ -215,25 +215,59 @@
   ]
   const productFields = [
     { title: 'Nombre', value: 'name', type: 'text' },
-    { title: 'Altura', value: 'height', type: 'text' },
-    { title: 'Ancho', value: 'width', type: 'text' },
-    { title: 'Largo', value: 'length', type: 'text' },
+    { title: 'Altura', value: 'height', type: 'text', half: true },
+    { title: 'Ancho', value: 'width', type: 'text', half: true },
+    { title: 'Largo', value: 'length', type: 'text', half: true },
+    {
+      title: 'Clasificación IVA',
+      value: 'taxType',
+      type: 'select',
+      half: true,
+      options: [
+        { title: 'General (16%)', value: 'G' },
+        { title: 'Reducida (8%)', value: 'R' },
+        { title: 'Adicional (31%)', value: 'A' },
+        { title: 'Exento / exonerado', value: 'E' },
+      ],
+    },
+    {
+      title: 'Margen sobre el costo (%)',
+      value: 'marginPercent',
+      type: 'number',
+      half: true,
+      hint: 'Se usa para calcular el precio recomendado (30% si se deja vacío)',
+    },
+    {
+      title: 'Precio de venta ($)',
+      value: 'salePrice',
+      type: 'number',
+      half: true,
+      hint: 'Déjalo vacío para usar el precio recomendado (se calcula cuando el producto tenga lotes)',
+    },
+    {
+      title: 'Stock mínimo',
+      value: 'minStock',
+      type: 'number',
+      half: true,
+      hint: 'Por debajo de esta cantidad el producto se marca con stock bajo (10 si se deja vacío)',
+    },
   ]
 </script>
 
 <template>
-  <v-container class="pa-4" fluid>
+  <v-container class="pa-3 pa-sm-4 pb-16" fluid>
     <v-row>
       <v-col cols="12" lg="8" md="7">
-        <v-card class="pa-6" elevation="2" rounded="lg">
+        <v-card class="pa-4 pa-sm-6" elevation="2" rounded="lg">
           <h2 class="text-h5 font-weight-bold mb-4">Registro de Compra a Proveedor</h2>
 
-          <v-row>
-            <v-col cols="12" sm="6">
+          <v-row align="center" dense>
+            <v-col cols="12" sm="8">
               <v-autocomplete
                 v-model="selectedProvider"
                 autocomplete="off"
                 clearable
+                hide-details
                 item-title="name"
                 :items="providerStore.items"
                 label="Proveedor"
@@ -242,8 +276,8 @@
               />
             </v-col>
 
-            <v-col cols="12" md="6">
-              <AddModal :fields="providerFields" :name-space="'Proveedor'" :store="providerStore" />
+            <v-col cols="12" sm="4">
+              <AddModal button-label="Nuevo proveedor" :fields="providerFields" :name-space="'Proveedor'" :store="providerStore" />
             </v-col>
           </v-row>
 
@@ -260,7 +294,7 @@
                 </div>
               </div>
 
-              <div class="d-flex ga-2">
+              <div class="d-flex flex-wrap ga-2">
                 <v-btn
                   color="primary"
                   prepend-icon="mdi-plus"
@@ -304,23 +338,26 @@
             </v-autocomplete>
 
             <div v-if="purchaseExpenses.length > 0" class="mt-3">
-              <div
+              <v-row
                 v-for="(expense, idx) in purchaseExpenses"
                 :key="idx"
-                class="d-flex align-center ga-2 mb-2"
+                align="center"
+                class="mb-2"
+                dense
               >
-                <v-text-field
-                  v-model="expense.description"
-                  autocomplete="off"
-                  class="flex-grow-1"
-                  density="compact"
-                  hide-details
-                  label="Concepto del gasto"
-                  placeholder="Ej. Peaje San Antonio"
-                  variant="solo-filled"
-                />
+                <v-col cols="12" sm="7">
+                  <v-text-field
+                    v-model="expense.description"
+                    autocomplete="off"
+                    density="compact"
+                    hide-details
+                    label="Concepto del gasto"
+                    placeholder="Ej. Peaje San Antonio"
+                    variant="solo-filled"
+                  />
+                </v-col>
 
-                <div style="width: 135px;">
+                <v-col cols="9" sm="4">
                   <v-text-field
                     v-model.number="expense.amount"
                     density="compact"
@@ -332,16 +369,19 @@
                     type="number"
                     variant="solo-filled"
                   />
-                </div>
+                </v-col>
 
-                <v-btn
-                  color="error"
-                  icon="mdi-delete-outline"
-                  size="small"
-                  variant="text"
-                  @click="removeExpenseRow(idx)"
-                />
-              </div>
+                <v-col class="d-flex justify-end" cols="3" sm="1">
+                  <v-btn
+                    aria-label="Eliminar gasto"
+                    color="error"
+                    icon="mdi-delete-outline"
+                    size="small"
+                    variant="text"
+                    @click="removeExpenseRow(idx)"
+                  />
+                </v-col>
+              </v-row>
 
               <v-alert
                 v-if="allocation.hasExpenseMismatch"
@@ -385,7 +425,7 @@
                   <v-col cols="12" md="3"><v-text-field v-model="supplierFiscal.taxableBase" label="Base imponible" type="number" variant="solo-filled" /></v-col>
                   <v-col cols="12" md="4"><v-text-field v-model="supplierFiscal.taxAmount" label="IVA causado" type="number" variant="solo-filled" /></v-col>
                   <v-col cols="12" md="4"><v-text-field v-model="supplierFiscal.deductibleTaxAmount" label="Crédito fiscal deducible" type="number" variant="solo-filled" /></v-col>
-                  <v-col cols="12" md="4"><v-text-field v-model="supplierFiscal.nonDeductibleTaxAmount" label="Crédito fiscal no deducible" type="number" /></v-col>
+                  <v-col cols="12" md="4"><v-text-field v-model="supplierFiscal.nonDeductibleTaxAmount" label="Crédito fiscal no deducible" type="number" variant="solo-filled" /></v-col>
                 </v-row>
               </v-expansion-panel-text>
             </v-expansion-panel>
@@ -393,20 +433,27 @@
 
           <h3 class="text-subtitle-1 font-weight-bold mb-2">Agregar Productos</h3>
 
-          <v-autocomplete
-            v-model="selectedProductInput"
-            autocomplete="off"
-            clearable
-            item-title="name"
-            :items="productStore.items"
-            label="Buscar y seleccionar producto..."
-            prepend-inner-icon="mdi-magnify"
-            return-object
-            variant="solo-filled"
-            @update:model-value="addProductToCart"
-          />
+          <v-row align="center" dense>
+            <v-col cols="12" sm="8">
+              <v-autocomplete
+                v-model="selectedProductInput"
+                autocomplete="off"
+                clearable
+                hide-details
+                item-title="name"
+                :items="productStore.items"
+                label="Buscar y seleccionar producto..."
+                prepend-inner-icon="mdi-magnify"
+                return-object
+                variant="solo-filled"
+                @update:model-value="addProductToCart"
+              />
+            </v-col>
 
-          <AddModal :fields="productFields" :name-space="'Productos'" :store="productStore" />
+            <v-col cols="12" sm="4">
+              <AddModal button-label="Nuevo producto" :fields="productFields" :name-space="'Productos'" :store="productStore" />
+            </v-col>
+          </v-row>
 
           <div class="mt-4">
             <div
@@ -440,7 +487,7 @@
                 label="Aplicar gastos"
               />
 
-              <div style="width: 100px;">
+              <div style="flex: 1 1 100px; max-width: 140px;">
                 <v-text-field
                   v-model.number="item.quantity"
                   hide-details
@@ -451,7 +498,7 @@
                 />
               </div>
 
-              <div style="width: 140px;">
+              <div style="flex: 1 1 130px; max-width: 170px;">
                 <v-text-field
                   v-model.number="item.price"
                   hide-details
@@ -464,6 +511,7 @@
               </div>
 
               <v-btn
+                aria-label="Eliminar producto"
                 color="error"
                 icon="mdi-delete-outline"
                 variant="text"
@@ -535,7 +583,7 @@
       </v-col>
 
       <v-col cols="12" lg="4" md="5">
-        <v-card class="pa-6" elevation="3" rounded="lg">
+        <v-card class="pa-4 pa-sm-6" elevation="3" rounded="lg">
           <h3 class="text-h6 font-weight-bold mb-4">Resumen de Compra</h3>
 
           <div class="mb-4">
